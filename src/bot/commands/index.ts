@@ -11,6 +11,7 @@ import { remindersComposer, handleReminderTextInput, handleReminderVoiceInput } 
 import { shiftsComposer, handleShiftTextInput } from "./shifts";
 import { shiftCalendarComposer } from "./shiftCalendar";
 import { todayComposer } from "./today";
+import { savedRichComposer, handleSavedRichTextInput } from "./savedRich";
 import { savedComposer, handleSavedTextInput, handleSavedPhotoInput, handleSavedGifInput, handleSavedVoiceInput } from "./saved";
 
 export function registerHandlers(bot: Bot): void {
@@ -22,12 +23,13 @@ export function registerHandlers(bot: Bot): void {
   bot.callbackQuery(/^notes:voice_replace:(\d+)$/, async (ctx) => { await ctx.answerCallbackQuery(); const noteId = Number(ctx.match[1]); const user = await getOrCreateUser(BigInt(ctx.from.id)); const note = await getOwnedNote(user.id, noteId); if (!note?.voiceFileId) { await ctx.editMessageText("Голосовая заметка не найдена."); return; } await setSessionStep(user.id, SessionStep.NOTE_VOICE_REPLACE_AWAITING, { noteId }); await ctx.editMessageText("🎙️ Отправьте новое голосовое сообщение. Оно заменит текущее голосовое в этой заметке.", { reply_markup: cancelKeyboard }); });
   bot.use(todayComposer);
   bot.use(shiftCalendarComposer);
+  bot.use(savedRichComposer);
   bot.use(savedComposer);
   bot.use(notesBulkComposer);
   bot.use(notesComposer);
   bot.use(remindersComposer);
   bot.use(shiftsComposer);
-  bot.on("message:text", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); if (await handleSavedTextInput(ctx, user.id)) return; if (await handleNotesTextInput(ctx, user.id)) return; if (await handleReminderTextInput(ctx, user.id)) return; if (await handleShiftTextInput(ctx, user.id)) return; const text = ctx.message.text; try { const note = await createNote(user.id, text); const notes = await listNotes(user.id); const noteNumber = notes.findIndex((item) => item.id === note.id) + 1; await ctx.reply(`✅ Заметка #${noteNumber} сохранена.`, { reply_markup: notesMenuKeyboard }); } catch { await ctx.reply("⚠️ Не удалось сохранить заметку. Попробуйте ещё раз."); } });
+  bot.on("message:text", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); if (await handleSavedRichTextInput(ctx, user.id)) return; if (await handleSavedTextInput(ctx, user.id)) return; if (await handleNotesTextInput(ctx, user.id)) return; if (await handleReminderTextInput(ctx, user.id)) return; if (await handleShiftTextInput(ctx, user.id)) return; const text = ctx.message.text; try { const note = await createNote(user.id, text); const notes = await listNotes(user.id); const noteNumber = notes.findIndex((item) => item.id === note.id) + 1; await ctx.reply(`✅ Заметка #${noteNumber} сохранена.`, { reply_markup: notesMenuKeyboard }); } catch { await ctx.reply("⚠️ Не удалось сохранить заметку. Попробуйте ещё раз."); } });
   bot.on("message:photo", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); if (await handleSavedPhotoInput(ctx, user.id)) return; });
   bot.on("message:animation", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); if (await handleSavedGifInput(ctx, user.id)) return; });
   bot.on("message:voice", async (ctx) => {
