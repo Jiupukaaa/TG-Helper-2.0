@@ -266,10 +266,7 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
         "ACTIVE",
       );
       if (restored) {
-        const current = await getOwnedSavedItem(user.id, existing.currentItemId);
-        if (current) await editCard(ctx.api, existing.chatId, existing.messageId, user.id, current, {
-          notice: "Предыдущий запрос комментария прерван. Можно продолжить сортировку.",
-        });
+        await refreshSessionCard(ctx.api, { ...existing, status: "ACTIVE" }, "Предыдущий запрос комментария прерван. Можно продолжить сортировку.");
       }
       return;
     }
