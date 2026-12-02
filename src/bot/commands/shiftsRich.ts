@@ -250,6 +250,12 @@ shiftsRichComposer.callbackQuery("shift:rich:cycle:custom", async (ctx) => {
   await ctx.answerCallbackQuery();
   await updateDraft(ctx, user.id, SessionStep.SHIFT_CYCLE_AWAITING_WORK_DAYS, current.draft, "Сколько рабочих дней подряд? Введите целое число от 1 до 31.");
 });
+shiftsRichComposer.callbackQuery("shift:list", async (ctx, next) => {
+  if (!env.SHIFTS_RICH_ENABLED) return next();
+  await ctx.answerCallbackQuery();
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
+  await ctx.api.editMessageText(ctx.callbackQuery.message!.chat.id, ctx.callbackQuery.message!.message_id, listCard(await listUpcomingShifts(user.id), user.timezone, 0));
+});
 shiftsRichComposer.callbackQuery(/^shift:rich:list:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
