@@ -98,7 +98,7 @@ async function buildCalendar(userId: number, timezone: string, monthIso?: string
           text: "📋 Скопировать ближайшие смены",
           copy_text: { text: upcoming },
         }],
-        align: "left",
+        align: "center",
       });
     } else {
       blocks.push(richButtons([{
