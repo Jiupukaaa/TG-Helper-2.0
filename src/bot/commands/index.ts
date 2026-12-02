@@ -10,6 +10,7 @@ import { notesBulkComposer } from "./notesBulk";
 import { remindersComposer, handleReminderTextInput, handleReminderVoiceInput } from "./reminders";
 import { shiftsComposer, handleShiftTextInput } from "./shifts";
 import { shiftCalendarComposer } from "./shiftCalendar";
+import { freeTimeRichComposer } from "./freeTimeRich";
 import { todayComposer } from "./today";
 import { savedRichComposer, handleSavedRichTextInput } from "./savedRich";
 import { savedComposer, handleSavedTextInput, handleSavedPhotoInput, handleSavedGifInput, handleSavedVoiceInput } from "./saved";
@@ -23,6 +24,7 @@ export function registerHandlers(bot: Bot): void {
   bot.callbackQuery(/^notes:voice_replace:(\d+)$/, async (ctx) => { await ctx.answerCallbackQuery(); const noteId = Number(ctx.match[1]); const user = await getOrCreateUser(BigInt(ctx.from.id)); const note = await getOwnedNote(user.id, noteId); if (!note?.voiceFileId) { await ctx.editMessageText("Голосовая заметка не найдена."); return; } await setSessionStep(user.id, SessionStep.NOTE_VOICE_REPLACE_AWAITING, { noteId }); await ctx.editMessageText("🎙️ Отправьте новое голосовое сообщение. Оно заменит текущее голосовое в этой заметке.", { reply_markup: cancelKeyboard }); });
   bot.use(todayComposer);
   bot.use(shiftCalendarComposer);
+  bot.use(freeTimeRichComposer);
   bot.use(savedRichComposer);
   bot.use(savedComposer);
   bot.use(notesBulkComposer);
