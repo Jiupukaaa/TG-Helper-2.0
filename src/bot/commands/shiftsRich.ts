@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import { SessionStep } from "@/db/types";
 import { clearSession, getOrCreateUser, getSession, setSessionStep } from "@/bot/session";
 import { env } from "@/lib/env";
+import { DEFAULT_TIMEZONE } from "@/lib/time";
 import {
   createShifts, deleteAllShiftGroups, deleteShift, deleteShiftGroup,
   getOwnedShift, listUpcomingShifts, listUpcomingShiftsInGroup, updateShift,
@@ -190,6 +191,7 @@ shiftsRichComposer.callbackQuery("shift:rich:manual:start", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
+  if (user.timezone === DEFAULT_TIMEZONE) { await ctx.reply("Сначала укажите часовой пояс командой /settimezone Europe/Amsterdam."); return; }
   const month = DateTime.now().setZone(user.timezone).startOf("month");
   await startFlow(ctx, user.id, { flow: "manual", dates: [], calendarMonth: month.toFormat("yyyy-MM-01") }, SessionStep.SHIFT_MANUAL_AWAITING_TIME, calendarCard(month, []));
 });
@@ -228,6 +230,7 @@ shiftsRichComposer.callbackQuery("shift:rich:cycle:start", async (ctx) => {
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id)), session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
+  if (user.timezone === DEFAULT_TIMEZONE) { await ctx.reply("Сначала укажите часовой пояс командой /settimezone Europe/Amsterdam."); return; }
   await startFlow(ctx, user.id, { flow: "cycle" }, SessionStep.SHIFT_CYCLE_AWAITING_WORK_DAYS, card("🔄 Повторяющийся график", ["Выберите готовый цикл или задайте свой."], [
     [{ text: "2/2", data: "shift:rich:cycle:preset:2:2" }, { text: "3/3", data: "shift:rich:cycle:preset:3:3" }, { text: "5/2", data: "shift:rich:cycle:preset:5:2" }],
     [{ text: "Другой цикл", data: "shift:rich:cycle:custom" }],
