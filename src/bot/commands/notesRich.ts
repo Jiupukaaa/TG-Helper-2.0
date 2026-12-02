@@ -251,10 +251,10 @@ notesRichComposer.callbackQuery(/^notes:rich:bulk_toggle:(\d+)$/, async (ctx) =>
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const active = await activeRichDraft(ctx, user.id);
   if (!active || active.session.step !== SessionStep.IDLE) { await ctx.answerCallbackQuery({ text: "Этот список уже неактуален.", show_alert: true }); return; }
-  await ctx.answerCallbackQuery();
   const id = Number(ctx.match[1]);
   const notes = await listNotes(user.id);
   if (!notes.some((note) => note.id === id)) { await ctx.answerCallbackQuery({ text: "Заметка больше не существует.", show_alert: true }); return; }
+  await ctx.answerCallbackQuery();
   const ids = new Set(active.draft.ids ?? []);
   ids.has(id) ? ids.delete(id) : ids.add(id);
   const nextDraft = { ...active.draft, ids: [...ids] };
@@ -297,7 +297,6 @@ async function finishInput(ctx: any, userId: number, message: string): Promise<v
   const draft = (session?.draft as RichNoteDraft | null) ?? {};
   await clearSession(userId);
   if (draft.richChatId && draft.richMessageId) {
-    const notes = await listNotes(userId);
     await ctx.api.editMessageText(draft.richChatId, draft.richMessageId, {
       blocks: [
         { type: "heading", size: 2, text: "📝 Заметки" },
@@ -311,13 +310,13 @@ async function finishInput(ctx: any, userId: number, message: string): Promise<v
 }
 
 notesRichComposer.on("message:text", async (ctx, next) => {
-  if (!env.NOTES_RICH_ENABLED) return next();
+  if (!richAvailable(ctx)) return next();
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (!session || (session.step !== SessionStep.NOTE_AWAITING_TEXT && session.step !== SessionStep.NOTE_EDIT_AWAITING_TEXT)) return next();
   const draft = (session.draft as RichNoteDraft | null) ?? {};
+  if (draft.richChatId !== ctx.chat.id) return next();
   try {
-    let result: Awaited<ReturnType<typeof createNote>> | null = null;
     let message = "";
     if (session.step === SessionStep.NOTE_AWAITING_TEXT) {
       await createNote(user.id, ctx.message.text);
@@ -326,7 +325,6 @@ notesRichComposer.on("message:text", async (ctx, next) => {
       if (!draft.noteId || !await getOwnedNote(user.id, draft.noteId)) throw new ValidationError("Заметка не найдена.");
       const updated = await updateNote(user.id, draft.noteId, ctx.message.text);
       if (!updated) throw new ValidationError("Заметка не найдена.");
-      result = updated;
       message = "Заметка обновлена.";
     }
     await finishInput(ctx, user.id, message);
@@ -336,14 +334,15 @@ notesRichComposer.on("message:text", async (ctx, next) => {
   }
 });
 notesRichComposer.on("message:voice", async (ctx, next) => {
-  if (!env.NOTES_RICH_ENABLED) return next();
+  if (!richAvailable(ctx)) return next();
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (!session) return next();
   const draft = (session.draft as RichNoteDraft | null) ?? {};
+  if (draft.richChatId !== ctx.chat.id) return next();
   try {
     if (session.step === SessionStep.NOTE_AWAITING_TEXT) {
-      const note = await createVoiceNote(user.id, ctx.message.voice.file_id);
+      await createVoiceNote(user.id, ctx.message.voice.file_id);
       await finishInput(ctx, user.id, "Голосовая заметка сохранена.");
       return;
     }
