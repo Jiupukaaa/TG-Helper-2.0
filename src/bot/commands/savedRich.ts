@@ -299,13 +299,21 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
   const chatId = message.chat.id;
   const messageId = message.message_id;
 
-  await createSavedSortSession(user.id, chatId, messageId, item.id);
+  let sessionCreated = false;
   try {
+    await createSavedSortSession(user.id, chatId, messageId, item.id);
+    sessionCreated = true;
     await ctx.api.editMessageText(chatId, messageId, renderSavedCard(item, number, remaining));
   } catch (error) {
-    await finishSavedSortSession(user.id, chatId, messageId);
+    if (sessionCreated) {
+      try {
+        await finishSavedSortSession(user.id, chatId, messageId);
+      } catch (cleanupError) {
+        console.error("Could not clean up failed Rich sorting session:", cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
+      }
+    }
     console.error("Could not start Rich saved sorting:", error instanceof Error ? error.message : String(error));
-    await ctx.reply("Не удалось открыть Rich-карточку. Попробуйте классическую сортировку.");
+    await ctx.reply("Не удалось открыть Rich-карточку. Проверьте, что миграция 0006 применена, или используйте классическую сортировку.");
   }
 });
 
