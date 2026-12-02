@@ -55,7 +55,7 @@ function renderSavedCard(
 ): InputRichMessage {
   const blocks: InputRichBlock[] = [
     {
-      type: "section_heading",
+      type: "heading",
       text: "🔖 Сохранёнка #" + number,
     },
     {
@@ -76,9 +76,9 @@ function renderSavedCard(
         : "Ссылка отсутствует.",
     });
   } else if (item.type === "PHOTO" && item.fileId) {
-    blocks.push({ type: "photo", photo: item.fileId });
+    blocks.push({ type: "photo", photo: { type: "photo", media: item.fileId } });
   } else if (item.type === "GIF" && item.fileId) {
-    blocks.push({ type: "animation", animation: item.fileId });
+    blocks.push({ type: "animation", animation: { type: "animation", media: item.fileId } });
   } else {
     blocks.push({ type: "paragraph", text: "Файл этой сохранёнки недоступен." });
   }
@@ -100,7 +100,7 @@ function renderSavedCard(
 function renderFinishedCard(message: string): InputRichMessage {
   return {
     blocks: [
-      { type: "section_heading", text: "🎉 Сортировка завершена" },
+      { type: "heading", text: "🎉 Сортировка завершена" },
       { type: "paragraph", text: message },
       {
         type: "buttons",
