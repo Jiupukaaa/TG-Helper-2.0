@@ -173,8 +173,10 @@ async function recoverProcessingSession(api: any, session: SavedSortSession): Pr
           awaitingComment: true,
           notice: "Восстановлен незавершённый запрос комментария.",
         });
-        return;
+      } else {
+        await finishCard(api, session, "Запись комментария больше недоступна. Запустите сортировку заново.");
       }
+      return;
     }
   }
 
