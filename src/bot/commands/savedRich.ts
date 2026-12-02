@@ -479,6 +479,18 @@ savedRichComposer.callbackQuery("saved:sort:rich:stop", async (ctx) => {
     await ctx.answerCallbackQuery({ text: "Сейчас обрабатывается действие. Нажмите «Стоп» ещё раз через секунду.", show_alert: true });
     return;
   }
+  const claimed = await transitionSavedSortSession(
+    user.id,
+    session.chatId,
+    session.messageId,
+    session.currentItemId,
+    session.status,
+    "PROCESSING",
+  );
+  if (!claimed) {
+    await ctx.answerCallbackQuery({ text: "Сейчас обрабатывается другое действие. Нажмите «Стоп» ещё раз через секунду.", show_alert: true });
+    return;
+  }
   await cancelSavedComment(user.id);
   const finished = await finishSavedSortSession(user.id, session.chatId, session.messageId);
   if (!finished) {
