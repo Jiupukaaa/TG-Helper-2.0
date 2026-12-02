@@ -9,7 +9,7 @@ import { env } from "@/lib/env";
 export const notesRichComposer = new Composer();
 
 function richAvailable(ctx: any): boolean {
-  return env.NOTES_RICH_ENABLED && ctx.chat?.type === "private";
+  return env.NOTES_RICH_ENABLED && (ctx.chat?.type ?? ctx.callbackQuery?.message?.chat?.type) === "private";
 }
 
 type RichNoteDraft = {
@@ -111,6 +111,11 @@ async function sendList(ctx: any, userId: number, page = 0, edit?: boolean): Pro
 async function setPromptSession(ctx: any, userId: number, step: typeof SessionStep.NOTE_AWAITING_TEXT | typeof SessionStep.NOTE_EDIT_AWAITING_TEXT | typeof SessionStep.NOTE_VOICE_REPLACE_AWAITING, draft: RichNoteDraft): Promise<void> {
   const message = ctx.callbackQuery?.message;
   if (!message) throw new Error("Missing callback message");
+  const current = await getSession(userId);
+  if (current && current.step !== SessionStep.IDLE) {
+    await ctx.reply("Сначала завершите или отмените текущий сценарий, затем вернитесь к заметкам.");
+    return;
+  }
   await setSessionStep(userId, step, { ...draft, richChatId: message.chat.id, richMessageId: message.message_id });
   const title = step === SessionStep.NOTE_AWAITING_TEXT ? "➕ Новая заметка" : step === SessionStep.NOTE_EDIT_AWAITING_TEXT ? "✏️ Изменение заметки" : "🎙️ Замена голосовой заметки";
   const prompt = step === SessionStep.NOTE_AWAITING_TEXT
@@ -132,7 +137,7 @@ async function activeRichDraft(ctx: any, userId: number): Promise<{ session: Non
 async function showNote(ctx: any, userId: number, noteId: number, page: number): Promise<void> {
   const note = await getOwnedNote(userId, noteId);
   if (!note) {
-    await ctx.answerCallbackQuery({ text: "Заметка не найдена или уже удалена.", show_alert: true });
+    await ctx.reply("Заметка не найдена или уже удалена.");
     return;
   }
   const notes = await listNotes(userId);
@@ -181,18 +186,18 @@ notesRichComposer.callbackQuery("notes:rich:new", async (ctx) => {
   await setPromptSession(ctx, user.id, SessionStep.NOTE_AWAITING_TEXT, {});
 });
 notesRichComposer.callbackQuery(/^notes:rich:edit:(\d+)$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const noteId = Number(ctx.match[1]);
   if (!await getOwnedNote(user.id, noteId)) { await ctx.answerCallbackQuery({ text: "Заметка не найдена.", show_alert: true }); return; }
+  await ctx.answerCallbackQuery();
   await setPromptSession(ctx, user.id, SessionStep.NOTE_EDIT_AWAITING_TEXT, { noteId });
 });
 notesRichComposer.callbackQuery(/^notes:rich:replace:(\d+)$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const noteId = Number(ctx.match[1]);
   const note = await getOwnedNote(user.id, noteId);
   if (!note?.voiceFileId) { await ctx.answerCallbackQuery({ text: "Голосовая заметка не найдена.", show_alert: true }); return; }
+  await ctx.answerCallbackQuery();
   await setPromptSession(ctx, user.id, SessionStep.NOTE_VOICE_REPLACE_AWAITING, { noteId });
 });
 notesRichComposer.callbackQuery(/^notes:rich:voice:(\d+)$/, async (ctx) => {
@@ -228,6 +233,8 @@ notesRichComposer.callbackQuery(/^notes:rich:delete_confirm:(\d+)$/, async (ctx)
 notesRichComposer.callbackQuery("notes:rich:bulk", async (ctx) => {
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const current = await getSession(user.id);
+  if (current && current.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
   const notes = await listNotes(user.id);
   if (!notes.length) { await sendList(ctx, user.id, 0, true); return; }
   const draft: RichNoteDraft = { ids: [], richChatId: ctx.callbackQuery.message!.chat.id, richMessageId: ctx.callbackQuery.message!.message_id };
