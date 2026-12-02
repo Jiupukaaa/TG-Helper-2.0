@@ -14,7 +14,6 @@ type SavedItem = { id: number; type: "LINK" | "PHOTO" | "GIF"; url: string | nul
 type Filter = "ALL" | "LINK" | "PHOTO" | "GIF";
 
 async function blockLegacyActionDuringRichSort(ctx: any, userId: number): Promise<boolean> {
-  if (!env.SAVED_RICH_ENABLED) return false;
   const session = await getSavedSortSession(userId);
   if (!session) return false;
   await ctx.answerCallbackQuery({
