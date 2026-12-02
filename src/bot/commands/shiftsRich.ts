@@ -45,7 +45,6 @@ function menuCard(): InputRichMessage {
     [{ text: "🔄 Повторяющийся график", data: "shift:rich:cycle:start" }],
     [{ text: "📋 Мои смены", data: "shift:rich:list:0" }],
     [{ text: "🕒 Свободное время", data: "shift:free:rich:start" }],
-    [{ text: "🗓 Календарь смен", data: "shift:rich:calendar" }],
     [{ text: "⬅️ Главное меню", data: "menu:main" }],
   ]);
 }
@@ -151,8 +150,8 @@ async function updateDraft(ctx: any, userId: number, step: string, draft: Draft,
 }
 function listPageFromCallback(data: string) { const n = Number(data); return Number.isInteger(n) && n >= 0 ? n : 0; }
 
-shiftsRichComposer.command("shifts", async (ctx) => {
-  if (!env.SHIFTS_RICH_ENABLED) return;
+shiftsRichComposer.command("shifts", async (ctx, next) => {
+  if (!env.SHIFTS_RICH_ENABLED) return next();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) {
@@ -161,24 +160,20 @@ shiftsRichComposer.command("shifts", async (ctx) => {
   }
   await showMenu(ctx, ctx.chat.id);
 });
-shiftsRichComposer.hears("📅 График", async (ctx) => {
-  if (!env.SHIFTS_RICH_ENABLED) return;
+shiftsRichComposer.hears("📅 График", async (ctx, next) => {
+  if (!env.SHIFTS_RICH_ENABLED) return next();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
   await showMenu(ctx, ctx.chat.id);
 });
-shiftsRichComposer.callbackQuery("menu:shifts", async (ctx) => {
-  if (!env.SHIFTS_RICH_ENABLED) return;
+shiftsRichComposer.callbackQuery("menu:shifts", async (ctx, next) => {
+  if (!env.SHIFTS_RICH_ENABLED) return next();
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
   await showMenu(ctx, ctx.callbackQuery.message!.chat.id);
-});
-shiftsRichComposer.callbackQuery("shift:rich:calendar", async (ctx) => {
-  await ctx.answerCallbackQuery();
-  await ctx.api.sendMessage(ctx.callbackQuery.message!.chat.id, "/calendar");
 });
 shiftsRichComposer.callbackQuery("shift:rich:noop", async (ctx) => { await ctx.answerCallbackQuery(); });
 shiftsRichComposer.callbackQuery("shift:rich:cancel", async (ctx) => {
