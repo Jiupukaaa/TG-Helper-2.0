@@ -208,7 +208,7 @@ freeTimeRichComposer.callbackQuery(/^shift:free:rich:date:(\d{4}-\d{2}-\d{2})$/,
     return;
   }
   const { draft, timezone } = active;
-  const selected = DateTime.fromISO(ctx.match[1], { zone: timezone }).startOf("day");
+  const selected = DateTime.fromISO(ctx.match[1]!, { zone: timezone }).startOf("day");
   if (!selected.isValid || !draft.freeMode) {
     await ctx.answerCallbackQuery({ text: "Сценарий выбора даты устарел. Откройте раздел заново.", show_alert: true });
     return;
