@@ -5,6 +5,7 @@ export interface RuntimeEnv {
   ALLOWED_TELEGRAM_IDS?: string;
   SAVED_RICH_ENABLED?: string;
   NOTES_RICH_ENABLED?: string;
+  REMINDERS_RICH_ENABLED?: string;
 }
 
 let currentEnv: RuntimeEnv | undefined;
@@ -38,6 +39,9 @@ export const env = {
   },
   get NOTES_RICH_ENABLED(): boolean {
     return currentEnv?.NOTES_RICH_ENABLED?.trim().toLowerCase() === "true";
+  },
+  get REMINDERS_RICH_ENABLED(): boolean {
+    return currentEnv?.REMINDERS_RICH_ENABLED?.trim().toLowerCase() === "true";
   },
 };
 
