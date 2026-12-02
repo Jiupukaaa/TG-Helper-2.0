@@ -365,8 +365,13 @@ savedRichComposer.callbackQuery(/^saved:sort:rich:dislike:(\d+)$/, async (ctx) =
 savedRichComposer.callbackQuery("saved:sort:rich:comment_cancel", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const session = await getMatchingSession(ctx, user.id);
-  if (!session || session.status !== "AWAITING_COMMENT") {
-    await ctx.answerCallbackQuery({ text: "Сейчас комментарий не ожидается.", show_alert: true });
+  if (!session) {
+    await ctx.answerCallbackQuery({ text: "Сортировка уже завершена.", show_alert: true });
+    return;
+  }
+  if (session.status !== "AWAITING_COMMENT") {
+    await ctx.answerCallbackQuery({ text: "Карточка уже обновилась. Показываю актуальную запись." });
+    await refreshSessionCard(ctx.api, session);
     return;
   }
   const changed = await transitionSavedSortSession(
