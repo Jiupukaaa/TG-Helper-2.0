@@ -6,10 +6,21 @@ import {
   createSavedPhoto, deleteSavedItem, detectSavedLink, getNextUnsortedSavedItem, getOwnedSavedItem,
   getSavedCommentSession, listSavedItems, savePendingSavedComment,
 } from "@/services/savedService";
+import { getSavedSortSession } from "@/services/savedSortService";
 
 export const savedComposer = new Composer();
 type SavedItem = { id: number; type: "LINK" | "PHOTO" | "GIF"; url: string | null; fileId: string | null; comment: string | null; sortedAt: Date | null };
 type Filter = "ALL" | "LINK" | "PHOTO" | "GIF";
+
+async function blockLegacyActionDuringRichSort(ctx: any, userId: number): Promise<boolean> {
+  const session = await getSavedSortSession(userId);
+  if (!session) return false;
+  await ctx.answerCallbackQuery({
+    text: "Сначала завершите текущую Rich-сортировку кнопкой в её карточке.",
+    show_alert: true,
+  });
+  return true;
+}
 
 function itemLabel(item: Pick<SavedItem, "type" | "url">, number: number): string {
   if (item.type === "LINK") return "#" + number + " 🔗 " + item.url;
@@ -131,19 +142,22 @@ savedComposer.callbackQuery("saved:comments", async (ctx) => {
 });
 savedComposer.callbackQuery(/^saved:filter:(ALL|LINK|PHOTO|GIF)$/, async (ctx) => { await ctx.answerCallbackQuery(); const user = await getOrCreateUser(BigInt(ctx.from.id)); await renderSavedList(ctx, user.id, true, ctx.match[1] as Filter); });
 savedComposer.callbackQuery("saved:sort:start", async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  if (await blockLegacyActionDuringRichSort(ctx, user.id)) return;
+  await ctx.answerCallbackQuery();
   await showNextSortingItem(ctx, user.id);
 });
 savedComposer.callbackQuery("saved:sort:stop", async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  if (await blockLegacyActionDuringRichSort(ctx, user.id)) return;
+  await ctx.answerCallbackQuery();
   await cancelSavedComment(user.id);
   await renderSavedHome(ctx, false);
 });
 savedComposer.callbackQuery(/^saved:sort:like:(\d+)$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  if (await blockLegacyActionDuringRichSort(ctx, user.id)) return;
+  await ctx.answerCallbackQuery();
   const itemId = Number(ctx.match[1]);
   const started = await beginSavedComment(user.id, itemId, "SORT");
   if (!started) { await ctx.reply("Эта запись уже обработана или не найдена. Показываю следующую."); await showNextSortingItem(ctx, user.id); return; }
@@ -152,15 +166,17 @@ savedComposer.callbackQuery(/^saved:sort:like:(\d+)$/, async (ctx) => {
   });
 });
 savedComposer.callbackQuery(/^saved:sort:dislike:(\d+)$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  if (await blockLegacyActionDuringRichSort(ctx, user.id)) return;
+  await ctx.answerCallbackQuery();
   const deleted = await deleteSavedItem(user.id, Number(ctx.match[1]));
   if (!deleted) { await ctx.reply("Запись уже удалена. Перехожу дальше."); }
   await showNextSortingItem(ctx, user.id);
 });
 savedComposer.callbackQuery(/^saved:comment:start:(\d+)$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  if (await blockLegacyActionDuringRichSort(ctx, user.id)) return;
+  await ctx.answerCallbackQuery();
   const itemId = Number(ctx.match[1]);
   if (!await beginSavedComment(user.id, itemId, "ADD")) { await ctx.reply("Сохраненка не найдена."); return; }
   await ctx.reply("Введите комментарий к сохраненке:", {
@@ -168,8 +184,9 @@ savedComposer.callbackQuery(/^saved:comment:start:(\d+)$/, async (ctx) => {
   });
 });
 savedComposer.callbackQuery("saved:comment:cancel", async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  if (await blockLegacyActionDuringRichSort(ctx, user.id)) return;
+  await ctx.answerCallbackQuery();
   const session = await getSavedCommentSession(user.id);
   await cancelSavedComment(user.id);
   if (session?.mode === "SORT") {
@@ -214,8 +231,9 @@ savedComposer.callbackQuery(/^saved:delete_select:(\d+)$/, async (ctx) => {
   });
 });
 savedComposer.callbackQuery(/^saved:delete_confirm:(\d+)$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  if (await blockLegacyActionDuringRichSort(ctx, user.id)) return;
+  await ctx.answerCallbackQuery();
   const deleted = await deleteSavedItem(user.id, Number(ctx.match[1]));
   await renderSavedList(ctx, user.id);
   if (!deleted) await ctx.reply("Сохраненка уже удалена.");
@@ -248,8 +266,9 @@ savedComposer.callbackQuery(/^saved:bulk_toggle:(\d+)$/, async (ctx) => {
   await ctx.editMessageText("🗑 Выберите сохраненки для удаления:", { reply_markup: k });
 });
 savedComposer.callbackQuery("saved:bulk_confirm", async (ctx) => {
-  await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  if (await blockLegacyActionDuringRichSort(ctx, user.id)) return;
+  await ctx.answerCallbackQuery();
   const session = await getSession(user.id);
   const ids = (session?.draft as { ids?: number[] } | null)?.ids ?? [];
   if (!ids.length) { await ctx.answerCallbackQuery({ text: "Ничего не выбрано.", show_alert: true }); return; }
