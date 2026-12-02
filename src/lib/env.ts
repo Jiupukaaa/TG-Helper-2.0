@@ -3,6 +3,7 @@ export interface RuntimeEnv {
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_WEBHOOK_SECRET: string;
   ALLOWED_TELEGRAM_IDS?: string;
+  SAVED_RICH_ENABLED?: string;
 }
 
 let currentEnv: RuntimeEnv | undefined;
@@ -30,6 +31,9 @@ export const env = {
     const raw = currentEnv?.ALLOWED_TELEGRAM_IDS?.trim() ?? "";
     if (raw === "") return [];
     return raw.split(",").map((value) => value.trim()).filter(Boolean).map((value) => BigInt(value));
+  },
+  get SAVED_RICH_ENABLED(): boolean {
+    return currentEnv?.SAVED_RICH_ENABLED?.trim().toLowerCase() === "true";
   },
 };
 
