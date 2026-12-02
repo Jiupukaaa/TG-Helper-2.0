@@ -11,7 +11,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply tg-helper --remote"
   },
   "dependencies": {
-    "grammy": "^1.30.0",
+    "grammy": "1.48.0",
     "luxon": "^3.5.0"
   },
   "devDependencies": {
