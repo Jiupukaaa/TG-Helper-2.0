@@ -6,6 +6,7 @@ import { voiceNoteSavedKeyboard, notesMenuKeyboard, cancelKeyboard, mainMenuKeyb
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import { createNote, createVoiceNote, getOwnedNote, listNotes, replaceVoiceNote } from "@/services/notesService";
 import { notesComposer, handleNotesTextInput, handleNotesVoiceInput } from "./notes";
+import { notesRichComposer } from "./notesRich";
 import { notesBulkComposer } from "./notesBulk";
 import { remindersComposer, handleReminderTextInput, handleReminderVoiceInput } from "./reminders";
 import { shiftsComposer, handleShiftTextInput } from "./shifts";
@@ -17,7 +18,18 @@ import { savedComposer, handleSavedTextInput, handleSavedPhotoInput, handleSaved
 
 export function registerHandlers(bot: Bot): void {
   bot.use(authMiddleware);
-  const mainMenuText = (timezone: string) => `🤖 TG Helper — главное меню\n\n☀️ /today — сводка на сегодня\n📝 /notes — заметки\n🔔 /reminders — напоминания\n📅 /shifts — график работы\n🗓 /calendar — календарь смен\n🔖 /saved — сохранёнки\n\n${timezone === DEFAULT_TIMEZONE ? "Сначала укажите часовой пояс: /settimezone Europe/Amsterdam" : `Часовой пояс: ${timezone}`}\n\nОткрывайте нужный раздел кнопками меню под строкой ввода.`;
+  const mainMenuText = (timezone: string) => `🤖 TG Helper — главное меню
+
+☀️ /today — сводка на сегодня
+📝 /notes — заметки
+🔔 /reminders — напоминания
+📅 /shifts — график работы
+🗓 /calendar — календарь смен
+🔖 /saved — сохранёнки
+
+${timezone === DEFAULT_TIMEZONE ? "Сначала укажите часовой пояс: /settimezone Europe/Amsterdam" : `Часовой пояс: ${timezone}`}
+
+Открывайте нужный раздел кнопками меню под строкой ввода.`;
   bot.command("start", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); await ctx.reply("👋 Привет!\n\n" + mainMenuText(user.timezone), { reply_markup: mainMenuKeyboard }); });
   bot.command("menu", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); await ctx.reply(mainMenuText(user.timezone), { reply_markup: mainMenuKeyboard }); });
   bot.callbackQuery("menu:main", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from.id)); await ctx.answerCallbackQuery(); await ctx.reply(mainMenuText(user.timezone), { reply_markup: mainMenuKeyboard }); });
@@ -27,6 +39,7 @@ export function registerHandlers(bot: Bot): void {
   bot.use(freeTimeRichComposer);
   bot.use(savedRichComposer);
   bot.use(savedComposer);
+  bot.use(notesRichComposer);
   bot.use(notesBulkComposer);
   bot.use(notesComposer);
   bot.use(remindersComposer);
