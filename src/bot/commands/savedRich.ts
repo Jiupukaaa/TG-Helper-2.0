@@ -495,7 +495,12 @@ savedRichComposer.callbackQuery("saved:sort:rich:stop", async (ctx) => {
 
 export async function handleSavedRichTextInput(ctx: any, userId: number): Promise<boolean> {
   const session = await getSavedSortSession(userId);
-  if (!session || session.status !== "AWAITING_COMMENT") return false;
+  if (!session) return false;
+  if (session.status === "PROCESSING") {
+    await ctx.reply("Сейчас обрабатывается действие в сортировке. Подождите немного и отправьте сообщение ещё раз.");
+    return true;
+  }
+  if (session.status !== "AWAITING_COMMENT") return false;
 
   const text = ctx.message?.text as string | undefined;
   if (!text) return false;
