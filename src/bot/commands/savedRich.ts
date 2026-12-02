@@ -1,5 +1,5 @@
 import { Composer } from "grammy";
-import type { InputRichMessage } from "grammy/types";
+import type { InputRichBlock, InputRichMessage } from "grammy/types";
 import { getOrCreateUser } from "@/bot/session";
 import {
   beginSavedComment,
@@ -52,7 +52,7 @@ function renderSavedCard(
   remaining: number,
   options: { awaitingComment?: boolean; notice?: string } = {},
 ): InputRichMessage {
-  const blocks: NonNullable<InputRichMessage["blocks"]> = [
+  const blocks: InputRichBlock[] = [
     {
       type: "section_heading",
       text: "🔖 Сохранёнка #" + number,
