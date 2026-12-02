@@ -135,13 +135,9 @@ async function editCard(
 async function refreshSessionCard(api: any, session: SavedSortSession, notice?: string): Promise<void> {
   const item = await getOwnedSavedItem(session.userId, session.currentItemId);
   if (!item) {
-    await cancelSavedComment(session.userId);
-    await finishSavedSortSession(session.userId, session.chatId, session.messageId);
-    await api.editMessageText(
-      session.chatId,
-      session.messageId,
-      renderFinishedCard("Текущая запись больше недоступна. Запустите сортировку заново из меню сохранёнок."),
-    );
+    if (session.status !== "PROCESSING") {
+      await finishCard(api, session, "Текущая запись больше недоступна. Запустите сортировку заново из меню сохранёнок.");
+    }
     return;
   }
   await editCard(api, session.chatId, session.messageId, session.userId, item, {
@@ -217,8 +213,20 @@ async function recoverProcessingSession(api: any, session: SavedSortSession): Pr
 }
 
 async function finishCard(api: any, session: SavedSortSession, message: string): Promise<void> {
+  if (session.status !== "PROCESSING") {
+    const claimed = await transitionSavedSortSession(
+      session.userId,
+      session.chatId,
+      session.messageId,
+      session.currentItemId,
+      session.status,
+      "PROCESSING",
+    );
+    if (!claimed) return;
+  }
   await cancelSavedComment(session.userId);
-  await finishSavedSortSession(session.userId, session.chatId, session.messageId);
+  const finished = await finishSavedSortSession(session.userId, session.chatId, session.messageId);
+  if (!finished) return;
   await api.editMessageText(session.chatId, session.messageId, renderFinishedCard(message));
 }
 
