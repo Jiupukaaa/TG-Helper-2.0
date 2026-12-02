@@ -21,6 +21,7 @@ import {
   type SavedSortSession,
 } from "@/services/savedSortService";
 import type { SavedItem } from "@/db/types";
+import { env } from "@/lib/env";
 
 export const savedRichComposer = new Composer();
 
@@ -235,6 +236,10 @@ async function getMatchingSession(ctx: any, userId: number, itemId?: number): Pr
 }
 
 savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
+  if (!env.SAVED_RICH_ENABLED) {
+    await ctx.answerCallbackQuery({ text: "Rich-сортировка пока не включена.", show_alert: true });
+    return;
+  }
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const message = ctx.callbackQuery.message;
