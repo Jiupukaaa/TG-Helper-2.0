@@ -4,6 +4,7 @@ export interface RuntimeEnv {
   TELEGRAM_WEBHOOK_SECRET: string;
   ALLOWED_TELEGRAM_IDS?: string;
   SAVED_RICH_ENABLED?: string;
+  NOTES_RICH_ENABLED?: string;
 }
 
 let currentEnv: RuntimeEnv | undefined;
@@ -34,6 +35,9 @@ export const env = {
   },
   get SAVED_RICH_ENABLED(): boolean {
     return currentEnv?.SAVED_RICH_ENABLED?.trim().toLowerCase() === "true";
+  },
+  get NOTES_RICH_ENABLED(): boolean {
+    return currentEnv?.NOTES_RICH_ENABLED?.trim().toLowerCase() === "true";
   },
 };
 
