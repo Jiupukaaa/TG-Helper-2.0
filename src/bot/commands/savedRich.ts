@@ -184,7 +184,6 @@ async function getMatchingSession(ctx: any, userId: number, itemId?: number): Pr
   const session = await getSavedSortSession(userId);
   if (!session || session.chatId !== message.chat.id || session.messageId !== message.message_id) return null;
   if (itemId !== undefined && session.currentItemId !== itemId) {
-    await ctx.answerCallbackQuery({ text: "Карточка уже обновилась. Показываю актуальную запись." });
     await refreshSessionCard(ctx.api, session);
     return null;
   }
@@ -214,9 +213,7 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
 
   const item = await getNextUnsortedSavedItem(user.id);
   if (!item) {
-    await ctx.editMessageText("🎉 Все сохранёнки уже отсортированы.", {
-      reply_markup: undefined,
-    });
+    await ctx.editMessageText("🎉 Все сохранёнки уже отсортированы.");
     return;
   }
 
