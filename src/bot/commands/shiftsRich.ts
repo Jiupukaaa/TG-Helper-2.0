@@ -163,7 +163,7 @@ shiftsRichComposer.command("shifts", async (ctx, next) => {
 });
 shiftsRichComposer.hears("📅 График", async (ctx, next) => {
   if (!env.SHIFTS_RICH_ENABLED) return next();
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
   await showMenu(ctx, ctx.chat.id);
@@ -171,14 +171,14 @@ shiftsRichComposer.hears("📅 График", async (ctx, next) => {
 shiftsRichComposer.callbackQuery("menu:shifts", async (ctx, next) => {
   if (!env.SHIFTS_RICH_ENABLED) return next();
   await ctx.answerCallbackQuery();
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
   await showMenu(ctx, ctx.callbackQuery.message!.chat.id);
 });
 shiftsRichComposer.callbackQuery("shift:rich:noop", async (ctx) => { await ctx.answerCallbackQuery(); });
 shiftsRichComposer.callbackQuery("shift:rich:cancel", async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const current = await active(ctx, user.id);
   if (!current) { await ctx.answerCallbackQuery({ text: "Этот сценарий уже неактуален.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
@@ -188,7 +188,7 @@ shiftsRichComposer.callbackQuery("shift:rich:cancel", async (ctx) => {
 shiftsRichComposer.callbackQuery("shift:rich:manual:start", async (ctx) => {
   if (!env.SHIFTS_RICH_ENABLED) { await ctx.answerCallbackQuery({ text: "Rich-интерфейс графика пока выключен.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
   if (user.timezone === DEFAULT_TIMEZONE) { await ctx.reply("Сначала укажите часовой пояс командой /settimezone Europe/Amsterdam."); return; }
@@ -196,7 +196,7 @@ shiftsRichComposer.callbackQuery("shift:rich:manual:start", async (ctx) => {
   await startFlow(ctx, user.id, { flow: "manual", dates: [], calendarMonth: month.toFormat("yyyy-MM-01") }, SessionStep.SHIFT_MANUAL_AWAITING_TIME, calendarCard(month, []));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:manual:month:(\d{4}-\d{2}-\d{2})$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), current = await active(ctx, user.id);
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), current = await active(ctx, user.id);
   if (!current || current.draft.flow !== "manual") { await ctx.answerCallbackQuery({ text: "Календарь уже неактуален.", show_alert: true }); return; }
   const month = DateTime.fromISO(ctx.match[1]!, { zone: user.timezone }).startOf("month");
   if (!month.isValid) { await ctx.answerCallbackQuery({ text: "Некорректный месяц.", show_alert: true }); return; }
@@ -206,7 +206,7 @@ shiftsRichComposer.callbackQuery(/^shift:rich:manual:month:(\d{4}-\d{2}-\d{2})$/
   await editCard(ctx, draft, calendarCard(month, draft.dates ?? []));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:manual:date:(\d{4}-\d{2}-\d{2})$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), current = await active(ctx, user.id);
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), current = await active(ctx, user.id);
   if (!current || current.draft.flow !== "manual") { await ctx.answerCallbackQuery({ text: "Календарь уже неактуален.", show_alert: true }); return; }
   const date = DateTime.fromISO(ctx.match[1]!, { zone: user.timezone });
   if (!date.isValid) { await ctx.answerCallbackQuery({ text: "Некорректная дата.", show_alert: true }); return; }
@@ -219,7 +219,7 @@ shiftsRichComposer.callbackQuery(/^shift:rich:manual:date:(\d{4}-\d{2}-\d{2})$/,
   await editCard(ctx, draft, calendarCard(month, draft.dates));
 });
 shiftsRichComposer.callbackQuery("shift:rich:manual:done", async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), current = await active(ctx, user.id);
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), current = await active(ctx, user.id);
   if (!current || current.draft.flow !== "manual") { await ctx.answerCallbackQuery({ text: "Сценарий уже неактуален.", show_alert: true }); return; }
   if (!current.draft.dates?.length) { await ctx.answerCallbackQuery({ text: "Выберите хотя бы одну дату.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
@@ -228,7 +228,7 @@ shiftsRichComposer.callbackQuery("shift:rich:manual:done", async (ctx) => {
 shiftsRichComposer.callbackQuery("shift:rich:cycle:start", async (ctx) => {
   if (!env.SHIFTS_RICH_ENABLED) { await ctx.answerCallbackQuery({ text: "Rich-интерфейс графика пока выключен.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), session = await getSession(user.id);
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
   if (user.timezone === DEFAULT_TIMEZONE) { await ctx.reply("Сначала укажите часовой пояс командой /settimezone Europe/Amsterdam."); return; }
   await startFlow(ctx, user.id, { flow: "cycle" }, SessionStep.SHIFT_CYCLE_AWAITING_WORK_DAYS, card("🔄 Повторяющийся график", ["Выберите готовый цикл или задайте свой."], [
@@ -238,14 +238,14 @@ shiftsRichComposer.callbackQuery("shift:rich:cycle:start", async (ctx) => {
   ]));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:cycle:preset:(\d+):(\d+)$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), current = await active(ctx, user.id);
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), current = await active(ctx, user.id);
   if (!current || current.draft.flow !== "cycle") { await ctx.answerCallbackQuery({ text: "Сценарий уже неактуален.", show_alert: true }); return; }
   const workDays = Number(ctx.match[1]), offDays = Number(ctx.match[2]);
   await ctx.answerCallbackQuery();
   await updateDraft(ctx, user.id, SessionStep.SHIFT_CYCLE_AWAITING_START_DATE, { ...current.draft, workDays, offDays }, "Введите первую рабочую дату в формате DD.MM.YYYY.");
 });
 shiftsRichComposer.callbackQuery("shift:rich:cycle:custom", async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), current = await active(ctx, user.id);
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), current = await active(ctx, user.id);
   if (!current || current.draft.flow !== "cycle") { await ctx.answerCallbackQuery({ text: "Сценарий уже неактуален.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
   await updateDraft(ctx, user.id, SessionStep.SHIFT_CYCLE_AWAITING_WORK_DAYS, current.draft, "Сколько рабочих дней подряд? Введите целое число от 1 до 31.");
@@ -258,14 +258,14 @@ shiftsRichComposer.callbackQuery("shift:list", async (ctx, next) => {
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:list:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const page = listPageFromCallback(ctx.match[1]!);
   const shifts = await listUpcomingShifts(user.id);
   const totalPages = Math.max(1, Math.ceil(shifts.length / 8));
   await ctx.api.editMessageText(ctx.callbackQuery.message!.chat.id, ctx.callbackQuery.message!.message_id, listCard(shifts, user.timezone, Math.min(page, totalPages - 1)));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:detail:(\d+)$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), shift = await getOwnedShift(user.id, Number(ctx.match[1]));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), shift = await getOwnedShift(user.id, Number(ctx.match[1]));
   if (!shift || shift.startAt <= new Date()) { await ctx.answerCallbackQuery({ text: "Смена уже недоступна.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
   const start = DateTime.fromJSDate(shift.startAt, { zone: "utc" }).setZone(user.timezone).toFormat("dd.MM.yyyy HH:mm");
@@ -282,7 +282,7 @@ shiftsRichComposer.callbackQuery(/^shift:rich:detail:(\d+)$/, async (ctx) => {
   ]));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:edit:(\d+)$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), shift = await getOwnedShift(user.id, Number(ctx.match[1]));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), shift = await getOwnedShift(user.id, Number(ctx.match[1]));
   if (!shift || shift.startAt <= new Date()) { await ctx.answerCallbackQuery({ text: "Смена уже недоступна для изменения.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
   const chatId = ctx.callbackQuery.message!.chat.id, messageId = ctx.callbackQuery.message!.message_id;
@@ -291,7 +291,7 @@ shiftsRichComposer.callbackQuery(/^shift:rich:edit:(\d+)$/, async (ctx) => {
   await ctx.api.editMessageText(chatId, messageId, card("✏️ Изменение смены", ["Введите новую дату и время начала в формате DD.MM.YYYY HH:mm, например 25.09.2026 14:00."], [cancelRow()]));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:delete:(\d+)$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), shift = await getOwnedShift(user.id, Number(ctx.match[1]));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), shift = await getOwnedShift(user.id, Number(ctx.match[1]));
   if (!shift || shift.startAt <= new Date()) { await ctx.answerCallbackQuery({ text: "Смена уже недоступна для удаления.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
   const local = DateTime.fromJSDate(shift.startAt, { zone: "utc" }).setZone(user.timezone).toFormat("dd.MM.yyyy HH:mm");
@@ -300,13 +300,13 @@ shiftsRichComposer.callbackQuery(/^shift:rich:delete:(\d+)$/, async (ctx) => {
   ]));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:delete:confirm:(\d+)$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), deleted = await deleteShift(user.id, Number(ctx.match[1]));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), deleted = await deleteShift(user.id, Number(ctx.match[1]));
   await ctx.answerCallbackQuery({ text: deleted ? "Смена удалена." : "Смена уже недоступна." });
   const shifts = await listUpcomingShifts(user.id);
   await ctx.api.editMessageText(ctx.callbackQuery.message!.chat.id, ctx.callbackQuery.message!.message_id, listCard(shifts, user.timezone, 0));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:group:([a-f0-9-]+)$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), groupId = ctx.match[1]!;
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), groupId = ctx.match[1]!;
   const shifts = await listUpcomingShiftsInGroup(user.id, groupId);
   if (!shifts.length) { await ctx.answerCallbackQuery({ text: "Будущие смены графика не найдены.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
@@ -315,12 +315,12 @@ shiftsRichComposer.callbackQuery(/^shift:rich:group:([a-f0-9-]+)$/, async (ctx) 
   ], [[{ text: "✅ Удалить график", data: "shift:rich:group:confirm:" + groupId, style: "danger" }, { text: "❌ Нет", data: "shift:rich:list:0" }]]));
 });
 shiftsRichComposer.callbackQuery(/^shift:rich:group:confirm:([a-f0-9-]+)$/, async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), deleted = await deleteShiftGroup(user.id, ctx.match[1]!);
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), deleted = await deleteShiftGroup(user.id, ctx.match[1]!);
   await ctx.answerCallbackQuery({ text: "Удалено смен: " + deleted });
   await ctx.api.editMessageText(ctx.callbackQuery.message!.chat.id, ctx.callbackQuery.message!.message_id, listCard(await listUpcomingShifts(user.id), user.timezone, 0));
 });
 shiftsRichComposer.callbackQuery("shift:rich:groups:delete", async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const shifts = (await listUpcomingShifts(user.id)).filter((item) => Boolean(item.cycleGroupId));
   if (!shifts.length) { await ctx.answerCallbackQuery({ text: "Повторяющихся будущих смен нет." }); return; }
   await ctx.answerCallbackQuery();
@@ -329,7 +329,7 @@ shiftsRichComposer.callbackQuery("shift:rich:groups:delete", async (ctx) => {
   ], [[{ text: "✅ Удалить все", data: "shift:rich:groups:delete:confirm", style: "danger" }, { text: "❌ Нет", data: "shift:rich:list:0" }]]));
 });
 shiftsRichComposer.callbackQuery("shift:rich:groups:delete:confirm", async (ctx) => {
-  const user = await getOrCreateUser(BigInt(ctx.from.id)), deleted = await deleteAllShiftGroups(user.id);
+  const user = await getOrCreateUser(BigInt(ctx.from!.id)), deleted = await deleteAllShiftGroups(user.id);
   await ctx.answerCallbackQuery({ text: "Удалено смен: " + deleted });
   await ctx.api.editMessageText(ctx.callbackQuery.message!.chat.id, ctx.callbackQuery.message!.message_id, listCard(await listUpcomingShifts(user.id), user.timezone, 0));
 });
@@ -343,7 +343,7 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
   const text = ctx.message?.text?.trim();
   if (!text) return false;
   if (text.startsWith("/")) { await ctx.reply("Завершите текущий сценарий или отмените его кнопкой в Rich-карточке."); return true; }
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const prompt = async (step: string, nextDraft: Draft, message: string) => {
     await setSessionStep(userId, step as any, nextDraft);
     await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, card("📅 График работы", [message], [cancelRow()]));
