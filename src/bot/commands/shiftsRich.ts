@@ -87,38 +87,28 @@ function calendarCard(month: DateTime, selected: string[]): InputRichMessage {
     ]),
   ];
 
-  // Use a seven-column Rich Message table, matching the main shift calendar.
-  // This keeps weekday headers aligned with the date cells on every client.
-  const calendarRows: NonNullable<Extract<InputRichBlock, { type: "table" }>["cells"]> = [
-    DAY_NAMES.map((day) => ({
-      text: day,
-      align: "center",
-      valign: "middle",
-      is_header: true,
-    })),
-  ];
-  let week: typeof calendarRows[number] = [];
+  // Keep weekday labels and dates in identical seven-button rows.
+  // Rich Message table cells are not interactive, so dates must be buttons.
+  blocks.push(buttons(DAY_NAMES.map((day) => ({ text: day, data: "shift:rich:noop" }))));
+  let week: Button[] = [];
   for (let i = 1; i < month.startOf("month").weekday; i++) {
-    week.push({ align: "center", valign: "middle" });
+    week.push({ text: "·", data: "shift:rich:noop" });
   }
   for (let day = 1; day <= (month.daysInMonth ?? 0); day++) {
     const date = month.set({ day }), iso = date.toFormat("yyyy-MM-dd");
     week.push({
       text: selected.includes(iso) ? "✅ " + day : String(day),
-      align: "center",
-      valign: "middle",
-      callback_data: "shift:rich:manual:date:" + iso,
+      data: "shift:rich:manual:date:" + iso,
     });
     if (date.weekday === 7) {
-      calendarRows.push(week);
+      blocks.push(buttons(week));
       week = [];
     }
   }
   if (week.length) {
-    while (week.length < 7) week.push({ align: "center", valign: "middle" });
-    calendarRows.push(week);
+    while (week.length < 7) week.push({ text: "·", data: "shift:rich:noop" });
+    blocks.push(buttons(week));
   }
-  blocks.push({ type: "table", cells: calendarRows });
   blocks.push({ type: "paragraph", text: "Выбрано дат: " + selected.length });
   blocks.push(buttons([{ text: "Продолжить", data: "shift:rich:manual:done", style: "success" }]));
   blocks.push(buttons(cancelRow()));
@@ -160,9 +150,11 @@ async function showMenu(ctx: any, chatId: number) {
   await ctx.api.sendRichMessage(chatId, menuCard());
 }
 async function startFlow(ctx: any, userId: number, draft: Draft, step: string, message: InputRichMessage) {
-  const chatId = ctx.callbackQuery.message.chat.id;
-  const rich = await ctx.api.sendRichMessage(chatId, message);
-  await setSessionStep(userId, step as any, { ...draft, richChatId: chatId, richMessageId: rich.message_id });
+  const currentMessage = ctx.callbackQuery.message;
+  const chatId = currentMessage.chat.id;
+  const messageId = currentMessage.message_id;
+  await ctx.api.editMessageText(chatId, messageId, message);
+  await setSessionStep(userId, step as any, { ...draft, richChatId: chatId, richMessageId: messageId });
 }
 async function active(ctx: any, userId: number) {
   const session = await getSession(userId), draft = draftOf(session), message = ctx.callbackQuery?.message;
