@@ -157,31 +157,29 @@ async function recoverProcessingSession(api: any, session: SavedSortSession): Pr
   }
 
   const pendingComment = await getSavedCommentSession(session.userId);
+  let current = await getOwnedSavedItem(session.userId, session.currentItemId);
   if (pendingComment?.mode === "SORT" && pendingComment.savedItemId === session.currentItemId) {
-    const awaiting = await transitionSavedSortSession(
-      session.userId,
-      session.chatId,
-      session.messageId,
-      session.currentItemId,
-      "PROCESSING",
-      "AWAITING_COMMENT",
-    );
-    if (awaiting) {
-      const current = await getOwnedSavedItem(session.userId, session.currentItemId);
-      if (current) {
+    if (current && !current.sortedAt) {
+      const awaiting = await transitionSavedSortSession(
+        session.userId,
+        session.chatId,
+        session.messageId,
+        session.currentItemId,
+        "PROCESSING",
+        "AWAITING_COMMENT",
+      );
+      if (awaiting) {
         await editCard(api, session.chatId, session.messageId, session.userId, current, {
           awaitingComment: true,
           notice: "Восстановлен незавершённый запрос комментария.",
         });
-      } else {
-        await finishCard(api, session, "Запись комментария больше недоступна. Запустите сортировку заново.");
+        return;
       }
-      return;
     }
+    await cancelSavedComment(session.userId);
   }
 
-  const current = await getOwnedSavedItem(session.userId, session.currentItemId);
-  if (current) {
+  if (current && !current.sortedAt) {
     const restored = await transitionSavedSortSession(
       session.userId,
       session.chatId,
@@ -280,7 +278,8 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
       return;
     }
     if (existing.status === "AWAITING_COMMENT") {
-      if (pendingComment?.mode === "SORT" && pendingComment.savedItemId === existing.currentItemId) {
+      const current = await getOwnedSavedItem(user.id, existing.currentItemId);
+      if (pendingComment?.mode === "SORT" && pendingComment.savedItemId === existing.currentItemId && current && !current.sortedAt) {
         await refreshSessionCard(ctx.api, existing, "Ожидается комментарий к этой записи.");
         await ctx.reply("❤️ Напишите комментарий к сохранёнке. Он обязателен для завершения лайка.");
         return;
@@ -291,7 +290,6 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
       }
       if (pendingComment?.mode === "SORT") await cancelSavedComment(user.id);
 
-      const current = await getOwnedSavedItem(user.id, existing.currentItemId);
       if (current && !current.sortedAt) {
         const restored = await transitionSavedSortSession(
           user.id,
@@ -451,9 +449,16 @@ savedRichComposer.callbackQuery("saved:sort:rich:comment_cancel", async (ctx) =>
     await refreshSessionCard(ctx.api, session);
     return;
   }
+  const claimed = await transitionSavedSortSession(
+    user.id, session.chatId, session.messageId, session.currentItemId, "AWAITING_COMMENT", "PROCESSING",
+  );
+  if (!claimed) {
+    await ctx.answerCallbackQuery({ text: "Действие уже изменилось.", show_alert: true });
+    return;
+  }
   await cancelSavedComment(user.id);
   const changed = await transitionSavedSortSession(
-    user.id, session.chatId, session.messageId, session.currentItemId, "AWAITING_COMMENT", "ACTIVE",
+    user.id, session.chatId, session.messageId, session.currentItemId, "PROCESSING", "ACTIVE",
   );
   if (!changed) {
     await ctx.answerCallbackQuery({ text: "Действие уже изменилось.", show_alert: true });
@@ -507,18 +512,39 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
     return true;
   }
 
+  const claimed = await transitionSavedSortSession(
+    userId, session.chatId, session.messageId, session.currentItemId, "AWAITING_COMMENT", "PROCESSING",
+  );
+  if (!claimed) {
+    await ctx.reply("Действие уже обрабатывается. Подождите немного и попробуйте снова.");
+    return true;
+  }
+
   const pending = await getSavedCommentSession(userId);
   if (!pending || pending.mode !== "SORT" || pending.savedItemId !== session.currentItemId) {
-    await ctx.reply("Не удалось найти ожидающий комментарий. Отмените действие и попробуйте ещё раз.");
+    await transitionSavedSortSession(
+      userId, session.chatId, session.messageId, session.currentItemId, "PROCESSING", "ACTIVE",
+    );
+    await ctx.reply("Не удалось найти ожидающий комментарий. Карточка возвращена в очередь сортировки.");
+    await refreshSessionCard(ctx.api, { ...session, status: "ACTIVE" });
     return true;
   }
 
   const result = await savePendingSavedComment(userId, text.trim());
   if (!result?.saved || result.mode !== "SORT") {
+    const current = await getOwnedSavedItem(userId, session.currentItemId);
+    if (current && !current.sortedAt) {
+      await transitionSavedSortSession(
+        userId, session.chatId, session.messageId, session.currentItemId, "PROCESSING", "ACTIVE",
+      );
+      await refreshSessionCard(ctx.api, { ...session, status: "ACTIVE" }, "Комментарий не сохранился. Попробуйте ещё раз.");
+    } else {
+      await advanceCard(ctx.api, { ...session, status: "PROCESSING" }, "PROCESSING", "Запись уже обработана или удалена. Продолжаем сортировку.");
+    }
     await ctx.reply("Не удалось сохранить комментарий: запись больше недоступна.");
     return true;
   }
 
-  await advanceCard(ctx.api, session, "AWAITING_COMMENT", "✅ Комментарий сохранён. Запись добавлена в понравившиеся.");
+  await advanceCard(ctx.api, { ...session, status: "PROCESSING" }, "PROCESSING", "✅ Комментарий сохранён. Запись добавлена в понравившиеся.");
   return true;
 }
