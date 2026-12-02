@@ -69,7 +69,7 @@ async function showFreeTimeRangeConfirmation(ctx: any, userId: number) {
     { reply_markup: new InlineKeyboard().text("✅ Подтвердить", "shift:free:confirm").row().text("✏️ Изменить даты", "shift:free:change").row().text("❌ Отмена", "shift:cancel") },
   );
 }
-async function showScheduleMenu(ctx: any, mode: "reply" | "edit") { const keyboard = new InlineKeyboard().text("➕ Выбрать даты", "shift:manual:start").row().text("🔄 Настроить график", "shift:cycle:start").row().text("📋 Мои смены", "shift:list").row().text("🕒 Свободное время", "shift:free:start").row().text("⬅️ Назад", "menu:main"); if (mode === "reply") await ctx.reply("📅 График работы:", { reply_markup: keyboard }); else await ctx.editMessageText("📅 График работы:", { reply_markup: keyboard }); }
+async function showScheduleMenu(ctx: any, mode: "reply" | "edit") { const keyboard = new InlineKeyboard().text("➕ Выбрать даты", "shift:manual:start").row().text("🔄 Настроить график", "shift:cycle:start").row().text("📋 Мои смены", "shift:list").row().text("🕒 Свободное время", "shift:free:rich:start").row().text("⬅️ Назад", "menu:main"); if (mode === "reply") await ctx.reply("📅 График работы:", { reply_markup: keyboard }); else await ctx.editMessageText("📅 График работы:", { reply_markup: keyboard }); }
 shiftsComposer.command("shifts", async (ctx) => showScheduleMenu(ctx, "reply"));
 shiftsComposer.callbackQuery("menu:shifts", async (ctx) => { await ctx.answerCallbackQuery(); await showScheduleMenu(ctx, "edit"); });
 shiftsComposer.callbackQuery("shift:manual:start", async (ctx) => { await ctx.answerCallbackQuery(); const user = await getOrCreateUser(BigInt(ctx.from.id)); if (user.timezone === DEFAULT_TIMEZONE) { await ctx.editMessageText("Сначала укажите часовой пояс:\n/settimezone Europe/Amsterdam"); return; } const month = DateTime.now().setZone(user.timezone).startOf("month").toFormat("yyyy-MM-dd"); await setSessionStep(user.id, SessionStep.SHIFT_MANUAL_AWAITING_TIME, { dates: [], calendarMonth: month }); await showManualCalendar(ctx, user.id, month); });
@@ -192,7 +192,7 @@ function shiftEnd(date: DateTime, time: { hour: number; minute: number }, startA
   return end.toJSDate();
 }
 
-async function freeTimeReport(userId: number, timezone: string, startDate: DateTime, endDate: DateTime): Promise<string> {
+export async function freeTimeReport(userId: number, timezone: string, startDate: DateTime, endDate: DateTime): Promise<string> {
   const rangeStart = startDate.startOf("day");
   const rangeEnd = endDate.plus({ days: 1 }).startOf("day");
   const shifts = await listShiftsInRange(userId, rangeStart.toJSDate(), rangeEnd.toJSDate());
