@@ -244,18 +244,44 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
   }
 
   const pendingComment = await getSavedCommentSession(user.id);
-  if (pendingComment) {
-    await ctx.reply("Сначала завершите или отмените ожидающий комментарий в текущем сценарии сохранёнок.");
-    return;
-  }
-
   const existing = await getSavedSortSession(user.id);
   if (existing) {
     if (existing.status === "PROCESSING") {
       await recoverProcessingSession(ctx.api, existing);
-    } else {
-      await refreshSessionCard(ctx.api, existing, "Продолжаем ранее начатую Rich-сортировку.");
+      return;
     }
+    if (existing.status === "AWAITING_COMMENT") {
+      if (pendingComment?.mode === "SORT" && pendingComment.savedItemId === existing.currentItemId) {
+        await refreshSessionCard(ctx.api, existing, "Ожидается комментарий к этой записи.");
+        await ctx.reply("❤️ Напишите комментарий к сохранёнке. Он обязателен для завершения лайка.");
+        return;
+      }
+      if (pendingComment?.mode === "SORT") await cancelSavedComment(user.id);
+      const restored = await transitionSavedSortSession(
+        user.id,
+        existing.chatId,
+        existing.messageId,
+        existing.currentItemId,
+        "AWAITING_COMMENT",
+        "ACTIVE",
+      );
+      if (restored) {
+        const current = await getOwnedSavedItem(user.id, existing.currentItemId);
+        if (current) await editCard(ctx.api, existing.chatId, existing.messageId, user.id, current, {
+          notice: "Предыдущий запрос комментария прерван. Можно продолжить сортировку.",
+        });
+      }
+      return;
+    }
+    if (pendingComment) {
+      await ctx.reply("Сначала завершите или отмените ожидающий комментарий в текущем сценарии сохранёнок.");
+      return;
+    }
+    await refreshSessionCard(ctx.api, existing, "Продолжаем ранее начатую Rich-сортировку.");
+    return;
+  }
+  if (pendingComment) {
+    await ctx.reply("Сначала завершите или отмените ожидающий комментарий в текущем сценарии сохранёнок.");
     return;
   }
 
