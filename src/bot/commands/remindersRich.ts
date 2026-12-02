@@ -164,9 +164,11 @@ remindersRichComposer.callbackQuery(/^reminders:rich:repeat:(none|daily|weekly|m
   }
   await ctx.answerCallbackQuery();
   const d=active.draft;
+  const reminderText=d.text!;
+  const reminderDueAt=d.dueAt!;
   try{
     if(ctx.match[1]==="none"){
-      const created=await createReminder(user.id,d.text,new Date(d.dueAt),d.voiceFileId);
+      const created=await createReminder(user.id,reminderText,new Date(reminderDueAt),d.voiceFileId);
       await finishToList(ctx,user.id,`Напоминание создано на ${formatLocalDateTime(created.dueAt,user.timezone)}.`);
       return;
     }
@@ -278,8 +280,9 @@ export async function handleReminderRichTextInput(ctx:any,userId:number):Promise
       if(d.editMode==="text")await updateReminderGroup(userId,d.editReminderId,{text});
       else{
         const group=await getReminderGroup(userId,d.editReminderId);if(!group.length)throw new ValidationError("Напоминание не найдено.");
-        const current=DateTime.fromJSDate(group[0]!.dueAt,{zone:(await getOrCreateUser(BigInt(ctx.from.id))).timezone});
-        const parsed=DateTime.fromFormat(text,d.editMode==="date"?"dd.MM.yyyy":"HH:mm",{zone:current.zoneName});
+        const timezone=(await getOrCreateUser(BigInt(ctx.from.id))).timezone;
+        const current=DateTime.fromJSDate(group[0]!.dueAt,{zone:timezone});
+        const parsed=DateTime.fromFormat(text,d.editMode==="date"?"dd.MM.yyyy":"HH:mm",{zone:timezone});
         if(!parsed.isValid)throw new ValidationError(d.editMode==="date"?"Неверная дата. Используйте DD.MM.YYYY.":"Неверное время. Используйте HH:mm.");
         const next=d.editMode==="date"?parsed.set({hour:current.hour,minute:current.minute,second:current.second,millisecond:0}):current.set({hour:parsed.hour,minute:parsed.minute,second:0,millisecond:0});
         await updateReminderGroup(userId,d.editReminderId,{dueAt:next.toJSDate()});
