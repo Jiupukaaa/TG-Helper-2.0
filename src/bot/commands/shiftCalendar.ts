@@ -120,7 +120,7 @@ shiftCalendarComposer.callbackQuery(/^shift:calendar:rich:month:(\d{4}-\d{2}-\d{
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   try {
-    await editRichCalendar(ctx, user.id, ctx.match[1]);
+    await editRichCalendar(ctx, user.id, ctx.match[1]!);
   } catch (error) {
     console.error("Could not edit Rich shift calendar:", error instanceof Error ? error.message : String(error));
     await ctx.reply("Не удалось обновить календарь. Откройте /calendar ещё раз.");
