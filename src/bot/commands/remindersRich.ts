@@ -181,9 +181,24 @@ remindersRichComposer.callbackQuery(/^reminders:rich:edit:(\d+)$/,async ctx=>{
   await ctx.answerCallbackQuery();
   const current=await getSession(user.id);
   if(current&&current.step!==SessionStep.IDLE){await ctx.reply("Сначала завершите или отмените текущий сценарий.");return;}
+  await editCard(ctx,{blocks:[
+    {type:"heading",size:2,text:"✏️ Изменение напоминания"},
+    {type:"paragraph",text:"Что именно изменить?"},
+    buttons([{text:"📝 Текст",data:`reminders:rich:edit_field:text:${id}`}]),
+    buttons([{text:"📅 Дату",data:`reminders:rich:edit_field:date:${id}`},{text:"⏰ Время",data:`reminders:rich:edit_field:time:${id}`}]),
+    buttons([{text:"⬅️ Назад",data:`reminders:rich:view:${id}`}])
+  ]});
+});
+remindersRichComposer.callbackQuery(/^reminders:rich:edit_field:(date|time|text):(\\d+)$/,async ctx=>{
+  await ctx.answerCallbackQuery();const user=await getOrCreateUser(BigInt(ctx.from.id));
+  const mode=ctx.match[1] as "date"|"time"|"text",id=Number(ctx.match[2]);
+  if(!await getOwnedReminder(user.id,id)){await ctx.reply("Напоминание не найдено.");return;}
+  const current=await getSession(user.id);
+  if(current&&current.step!==SessionStep.IDLE){await ctx.reply("Сначала завершите или отмените текущий сценарий.");return;}
   const m=ctx.callbackQuery.message;
-  await setSessionStep(user.id,SessionStep.REMINDER_AWAITING_DATETIME,{editMode:"text",editReminderId:id,richChatId:m.chat.id,richMessageId:m.message_id} as SessionDraft);
-  await editCard(ctx,promptCard("✏️ Изменение напоминания","Введите новый текст. Чтобы изменить дату или время, выберите соответствующий пункт после возврата в карточку."));
+  await setSessionStep(user.id,SessionStep.REMINDER_AWAITING_DATETIME,{editMode:mode,editReminderId:id,richChatId:m!.chat.id,richMessageId:m!.message_id} as SessionDraft);
+  const prompts={date:"Введите новую дату первой точки серии в формате DD.MM.YYYY.",time:"Введите новое время в формате HH:mm.",text:"Введите новый текст напоминания."};
+  await editCard(ctx,promptCard("✏️ Изменение напоминания",prompts[mode]));
 });
 remindersRichComposer.callbackQuery(/^reminders:rich:delete:(\d+)$/,async ctx=>{
   await ctx.answerCallbackQuery();
@@ -278,7 +293,7 @@ export async function handleReminderRichTextInput(ctx:any,userId:number):Promise
       const count=Number(text);
       if(!Number.isInteger(count)||count<2||count>52||!d.dueAt||!d.text||!d.repeatRule)throw new ValidationError("Введите целое число от 2 до 52.");
       const u=await getOrCreateUser(BigInt(ctx.from.id));const first=DateTime.fromJSDate(new Date(d.dueAt),{zone:u.timezone});
-      const ids=Array.from({length:count},(_,i)=>d.repeatRule==="daily"?first.plus({days:i}):d.repeatRule==="weekly"?first.plus({weeks:i}):first.plus({months:i});
+      const ids=Array.from({length:count},(_,i)=>d.repeatRule==="daily"?first.plus({days:i}):d.repeatRule==="weekly"?first.plus({weeks:i}):first.plus({months:i}));
       const groupId=crypto.randomUUID();
       for(const dt of ids)await createReminder(userId,d.text,dt.toJSDate(),d.voiceFileId,{repeatGroupId:groupId,repeatRule:d.repeatRule});
       await clearSession(userId);
