@@ -153,6 +153,11 @@ async function editCalendar(ctx: any, userId: number, draft: FreeDraft, timezone
 freeTimeRichComposer.callbackQuery("shift:free:rich:start", async (ctx) => {
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const current = await getSession(user.id);
+  if (current && current.step !== SessionStep.IDLE) {
+    await ctx.reply("Сначала завершите или отмените текущий сценарий. Затем откройте «Свободное время» снова.");
+    return;
+  }
   await setSessionStep(user.id, SessionStep.SHIFT_FREE_TIME_SELECTING, {});
   try {
     const message = await ctx.api.sendRichMessage(ctx.callbackQuery.message!.chat.id, modeCard());
@@ -162,6 +167,7 @@ freeTimeRichComposer.callbackQuery("shift:free:rich:start", async (ctx) => {
     });
   } catch (error) {
     console.error("Could not start Rich free-time flow:", error instanceof Error ? error.message : String(error));
+    await clearSession(user.id);
     await ctx.reply("Не удалось открыть Rich-календарь. Попробуйте ещё раз или воспользуйтесь старым способом.");
   }
 });
@@ -284,6 +290,11 @@ freeTimeRichComposer.callbackQuery("shift:free:rich:restart", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const message = ctx.callbackQuery.message;
   if (!message) return;
+  const current = await getSession(user.id);
+  if (current && current.step !== SessionStep.IDLE) {
+    await ctx.answerCallbackQuery({ text: "Сначала завершите текущий сценарий.", show_alert: true });
+    return;
+  }
   await setSessionStep(user.id, SessionStep.SHIFT_FREE_TIME_SELECTING, {
     richChatId: message.chat.id,
     richMessageId: message.message_id,
