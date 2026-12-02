@@ -149,6 +149,50 @@ async function refreshSessionCard(api: any, session: SavedSortSession, notice?: 
   });
 }
 
+async function recoverProcessingSession(api: any, session: SavedSortSession): Promise<void> {
+  if (session.status !== "PROCESSING") {
+    await refreshSessionCard(api, session);
+    return;
+  }
+
+  const current = await getOwnedSavedItem(session.userId, session.currentItemId);
+  if (current) {
+    const restored = await transitionSavedSortSession(
+      session.userId,
+      session.chatId,
+      session.messageId,
+      session.currentItemId,
+      "PROCESSING",
+      "ACTIVE",
+    );
+    if (restored) {
+      await editCard(api, session.chatId, session.messageId, session.userId, current, {
+        notice: "Предыдущее действие было прервано. Продолжаем сортировку.",
+      });
+    }
+    return;
+  }
+
+  const next = await getNextUnsortedSavedItem(session.userId);
+  if (!next) {
+    await finishCard(api, session, "Все сохранёнки обработаны. Понравившиеся записи остались в списке.");
+    return;
+  }
+  const advanced = await advanceSavedSortSession(
+    session.userId,
+    session.chatId,
+    session.messageId,
+    session.currentItemId,
+    next.id,
+    "PROCESSING",
+  );
+  if (advanced) {
+    await editCard(api, session.chatId, session.messageId, session.userId, next, {
+      notice: "Предыдущее удаление завершено. Продолжаем сортировку.",
+    });
+  }
+}
+
 async function finishCard(api: any, session: SavedSortSession, message: string): Promise<void> {
   await finishSavedSortSession(session.userId, session.chatId, session.messageId);
   await cancelSavedComment(session.userId);
@@ -207,7 +251,11 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
 
   const existing = await getSavedSortSession(user.id);
   if (existing) {
-    await refreshSessionCard(ctx.api, existing, "Продолжаем ранее начатую Rich-сортировку.");
+    if (existing.status === "PROCESSING") {
+      await recoverProcessingSession(ctx.api, existing);
+    } else {
+      await refreshSessionCard(ctx.api, existing, "Продолжаем ранее начатую Rich-сортировку.");
+    }
     return;
   }
 
