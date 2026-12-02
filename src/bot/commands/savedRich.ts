@@ -135,8 +135,8 @@ async function editCard(
 async function refreshSessionCard(api: any, session: SavedSortSession, notice?: string): Promise<void> {
   const item = await getOwnedSavedItem(session.userId, session.currentItemId);
   if (!item) {
-    await finishSavedSortSession(session.userId, session.chatId, session.messageId);
     await cancelSavedComment(session.userId);
+    await finishSavedSortSession(session.userId, session.chatId, session.messageId);
     await api.editMessageText(
       session.chatId,
       session.messageId,
@@ -219,8 +219,8 @@ async function recoverProcessingSession(api: any, session: SavedSortSession): Pr
 }
 
 async function finishCard(api: any, session: SavedSortSession, message: string): Promise<void> {
-  await finishSavedSortSession(session.userId, session.chatId, session.messageId);
   await cancelSavedComment(session.userId);
+  await finishSavedSortSession(session.userId, session.chatId, session.messageId);
   await api.editMessageText(session.chatId, session.messageId, renderFinishedCard(message));
 }
 
@@ -285,17 +285,47 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
         await ctx.reply("❤️ Напишите комментарий к сохранёнке. Он обязателен для завершения лайка.");
         return;
       }
+      if (pendingComment?.mode === "ADD") {
+        await ctx.reply("Сначала завершите или отмените ожидающий комментарий в другом сценарии сохранёнок.");
+        return;
+      }
       if (pendingComment?.mode === "SORT") await cancelSavedComment(user.id);
-      const restored = await transitionSavedSortSession(
+
+      const current = await getOwnedSavedItem(user.id, existing.currentItemId);
+      if (current && !current.sortedAt) {
+        const restored = await transitionSavedSortSession(
+          user.id,
+          existing.chatId,
+          existing.messageId,
+          existing.currentItemId,
+          "AWAITING_COMMENT",
+          "ACTIVE",
+        );
+        if (restored) {
+          await editCard(ctx.api, existing.chatId, existing.messageId, user.id, current, {
+            notice: "Предыдущий запрос комментария прерван. Можно продолжить сортировку.",
+          });
+        }
+        return;
+      }
+
+      const next = await getNextUnsortedSavedItem(user.id);
+      if (!next) {
+        await finishCard(ctx.api, existing, "Предыдущий комментарий уже сохранён. Все записи обработаны.");
+        return;
+      }
+      const advanced = await advanceSavedSortSession(
         user.id,
         existing.chatId,
         existing.messageId,
         existing.currentItemId,
+        next.id,
         "AWAITING_COMMENT",
-        "ACTIVE",
       );
-      if (restored) {
-        await refreshSessionCard(ctx.api, { ...existing, status: "ACTIVE" }, "Предыдущий запрос комментария прерван. Можно продолжить сортировку.");
+      if (advanced) {
+        await editCard(ctx.api, existing.chatId, existing.messageId, user.id, next, {
+          notice: "Предыдущий комментарий уже сохранён. Продолжаем сортировку.",
+        });
       }
       return;
     }
@@ -421,6 +451,7 @@ savedRichComposer.callbackQuery("saved:sort:rich:comment_cancel", async (ctx) =>
     await refreshSessionCard(ctx.api, session);
     return;
   }
+  await cancelSavedComment(user.id);
   const changed = await transitionSavedSortSession(
     user.id, session.chatId, session.messageId, session.currentItemId, "AWAITING_COMMENT", "ACTIVE",
   );
@@ -428,7 +459,6 @@ savedRichComposer.callbackQuery("saved:sort:rich:comment_cancel", async (ctx) =>
     await ctx.answerCallbackQuery({ text: "Действие уже изменилось.", show_alert: true });
     return;
   }
-  await cancelSavedComment(user.id);
   await ctx.answerCallbackQuery({ text: "Комментарий отменён. Запись осталась в очереди." });
   await refreshSessionCard(ctx.api, { ...session, status: "ACTIVE" }, "Комментарий отменён. Запись осталась в очереди сортировки.");
 });
@@ -444,12 +474,12 @@ savedRichComposer.callbackQuery("saved:sort:rich:stop", async (ctx) => {
     await ctx.answerCallbackQuery({ text: "Сейчас обрабатывается действие. Нажмите «Стоп» ещё раз через секунду.", show_alert: true });
     return;
   }
+  await cancelSavedComment(user.id);
   const finished = await finishSavedSortSession(user.id, session.chatId, session.messageId);
   if (!finished) {
     await ctx.answerCallbackQuery({ text: "Сортировка уже завершена.", show_alert: true });
     return;
   }
-  await cancelSavedComment(user.id);
   await ctx.answerCallbackQuery({ text: "Сортировка остановлена." });
   await ctx.api.editMessageText(
     session.chatId,
