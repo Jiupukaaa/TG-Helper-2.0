@@ -18,7 +18,8 @@ function itemLabel(item: Pick<SavedItem, "type" | "url">, number: number): strin
 }
 function homeKeyboard() {
   return new InlineKeyboard()
-    .text("🔄 Начать сортировку", "saved:sort:start").row()
+    .text("✨ Новая сортировка (Rich)", "saved:sort:rich:start").row()
+    .text("🔄 Классическая сортировка", "saved:sort:start").row()
     .text("📚 Все сохраненки", "saved:list").row()
     .text("⬅️ В главное меню", "menu:main");
 }
