@@ -297,23 +297,30 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
   const number = all.findIndex((entry) => entry.id === item.id) + 1;
   const remaining = await countUnsortedSavedItems(user.id);
   const chatId = message.chat.id;
-  const messageId = message.message_id;
 
-  let sessionCreated = false;
+  let richMessage: { message_id: number };
   try {
-    await createSavedSortSession(user.id, chatId, messageId, item.id);
-    sessionCreated = true;
-    await ctx.api.editMessageText(chatId, messageId, renderSavedCard(item, number, remaining));
+    richMessage = await ctx.api.sendRichMessage(chatId, renderSavedCard(item, number, remaining));
   } catch (error) {
-    if (sessionCreated) {
-      try {
-        await finishSavedSortSession(user.id, chatId, messageId);
-      } catch (cleanupError) {
-        console.error("Could not clean up failed Rich sorting session:", cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
-      }
+    console.error("Could not send Rich saved sorting card:", error instanceof Error ? error.message : String(error));
+    await ctx.reply("Telegram не смог отправить Rich-карточку. Попробуйте классическую сортировку.");
+    return;
+  }
+
+  try {
+    await createSavedSortSession(user.id, chatId, richMessage.message_id, item.id);
+  } catch (error) {
+    console.error("Could not create Rich saved sorting session:", error instanceof Error ? error.message : String(error));
+    try {
+      await ctx.api.editMessageText(
+        chatId,
+        richMessage.message_id,
+        renderFinishedCard("Не удалось создать сессию сортировки. Проверьте применение миграции 0006 и попробуйте снова."),
+      );
+    } catch (editError) {
+      console.error("Could not mark failed Rich card:", editError instanceof Error ? editError.message : String(editError));
     }
-    console.error("Could not start Rich saved sorting:", error instanceof Error ? error.message : String(error));
-    await ctx.reply("Не удалось открыть Rich-карточку. Проверьте, что миграция 0006 применена, или используйте классическую сортировку.");
+    await ctx.reply("Не удалось запустить Rich-сортировку. Проверьте, что миграция 0006 применена, или используйте классическую сортировку.");
   }
 });
 
