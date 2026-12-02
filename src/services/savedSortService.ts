@@ -25,11 +25,19 @@ function mapSession(row: SavedSortSessionRow): SavedSortSession {
 }
 
 export async function getSavedSortSession(userId: number): Promise<SavedSortSession | null> {
-  const row = await first<SavedSortSessionRow>(
-    "SELECT userId, chatId, messageId, currentItemId, status, createdAt, updatedAt FROM saved_sort_sessions WHERE userId = ?",
-    userId,
-  );
-  return row ? mapSession(row) : null;
+  try {
+    const row = await first<SavedSortSessionRow>(
+      "SELECT userId, chatId, messageId, currentItemId, status, createdAt, updatedAt FROM saved_sort_sessions WHERE userId = ?",
+      userId,
+    );
+    return row ? mapSession(row) : null;
+  } catch (error) {
+    // The feature flag keeps Rich sorting off until migration 0006 is applied.
+    // Treat a missing table as "no Rich session" so legacy saved actions remain usable.
+    const message = error instanceof Error ? error.message : String(error);
+    if (/no such table.*saved_sort_sessions/i.test(message)) return null;
+    throw error;
+  }
 }
 
 export async function createSavedSortSession(
