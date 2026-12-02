@@ -85,16 +85,40 @@ function calendarCard(month: DateTime, selected: string[]): InputRichMessage {
       { text: month.toFormat("LLLL yyyy"), data: "shift:rich:noop" },
       { text: "›", data: "shift:rich:manual:month:" + month.plus({ months: 1 }).toFormat("yyyy-MM-01") },
     ]),
-    { type: "paragraph", text: "Пн　Вт　Ср　Чт　Пт　Сб　Вс" },
   ];
-  let week: Button[] = [];
-  for (let i = 1; i < month.startOf("month").weekday; i++) week.push({ text: "·", data: "shift:rich:noop" });
+
+  // Use a seven-column Rich Message table, matching the main shift calendar.
+  // This keeps weekday headers aligned with the date cells on every client.
+  const calendarRows: NonNullable<Extract<InputRichBlock, { type: "table" }>["cells"]> = [
+    DAY_NAMES.map((day) => ({
+      text: day,
+      align: "center",
+      valign: "middle",
+      is_header: true,
+    })),
+  ];
+  let week: typeof calendarRows[number] = [];
+  for (let i = 1; i < month.startOf("month").weekday; i++) {
+    week.push({ align: "center", valign: "middle" });
+  }
   for (let day = 1; day <= (month.daysInMonth ?? 0); day++) {
     const date = month.set({ day }), iso = date.toFormat("yyyy-MM-dd");
-    week.push({ text: selected.includes(iso) ? "✅" + day : String(day), data: "shift:rich:manual:date:" + iso });
-    if (date.weekday === 7) { blocks.push(buttons(week)); week = []; }
+    week.push({
+      text: selected.includes(iso) ? "✅ " + day : String(day),
+      align: "center",
+      valign: "middle",
+      callback_data: "shift:rich:manual:date:" + iso,
+    });
+    if (date.weekday === 7) {
+      calendarRows.push(week);
+      week = [];
+    }
   }
-  if (week.length) { while (week.length < 7) week.push({ text: "·", data: "shift:rich:noop" }); blocks.push(buttons(week)); }
+  if (week.length) {
+    while (week.length < 7) week.push({ align: "center", valign: "middle" });
+    calendarRows.push(week);
+  }
+  blocks.push({ type: "table", cells: calendarRows });
   blocks.push({ type: "paragraph", text: "Выбрано дат: " + selected.length });
   blocks.push(buttons([{ text: "Продолжить", data: "shift:rich:manual:done", style: "success" }]));
   blocks.push(buttons(cancelRow()));
