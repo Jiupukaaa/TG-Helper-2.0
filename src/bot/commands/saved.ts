@@ -7,12 +7,14 @@ import {
   getSavedCommentSession, listSavedItems, savePendingSavedComment,
 } from "@/services/savedService";
 import { getSavedSortSession } from "@/services/savedSortService";
+import { env } from "@/lib/env";
 
 export const savedComposer = new Composer();
 type SavedItem = { id: number; type: "LINK" | "PHOTO" | "GIF"; url: string | null; fileId: string | null; comment: string | null; sortedAt: Date | null };
 type Filter = "ALL" | "LINK" | "PHOTO" | "GIF";
 
 async function blockLegacyActionDuringRichSort(ctx: any, userId: number): Promise<boolean> {
+  if (!env.SAVED_RICH_ENABLED) return false;
   const session = await getSavedSortSession(userId);
   if (!session) return false;
   await ctx.answerCallbackQuery({
@@ -28,8 +30,11 @@ function itemLabel(item: Pick<SavedItem, "type" | "url">, number: number): strin
   return "#" + number + " 🎞️ GIF";
 }
 function homeKeyboard() {
-  return new InlineKeyboard()
-    .text("✨ Новая сортировка (Rich)", "saved:sort:rich:start").row()
+  const keyboard = new InlineKeyboard();
+  if (env.SAVED_RICH_ENABLED) {
+    keyboard.text("✨ Новая сортировка (Rich)", "saved:sort:rich:start").row();
+  }
+  return keyboard
     .text("🔄 Классическая сортировка", "saved:sort:start").row()
     .text("📚 Все сохраненки", "saved:list").row()
     .text("⬅️ В главное меню", "menu:main");
