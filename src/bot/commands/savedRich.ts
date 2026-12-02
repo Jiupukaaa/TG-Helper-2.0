@@ -56,6 +56,7 @@ function renderSavedCard(
   const blocks: InputRichBlock[] = [
     {
       type: "heading",
+      size: 2,
       text: "🔖 Сохранёнка #" + number,
     },
     {
@@ -100,7 +101,7 @@ function renderSavedCard(
 function renderFinishedCard(message: string): InputRichMessage {
   return {
     blocks: [
-      { type: "heading", text: "🎉 Сортировка завершена" },
+      { type: "heading", size: 2, text: "🎉 Сортировка завершена" },
       { type: "paragraph", text: message },
       {
         type: "buttons",
