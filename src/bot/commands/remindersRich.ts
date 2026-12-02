@@ -321,7 +321,8 @@ export async function handleReminderRichTextInput(ctx:any,userId:number):Promise
 export async function handleReminderRichVoiceInput(ctx:any,userId:number):Promise<boolean>{
   const session=await getSession(userId);if(!session||session.step!==SessionStep.REMINDER_AWAITING_TEXT)return false;
   const d=(session.draft as RichDraft|null)??{};
-  if(d.richChatId!==ctx.chat?.id||!d.richMessageId)return false;
+  if(d.richChatId!==undefined&&d.richChatId!==ctx.chat?.id)return true;
+  if(!d.richChatId||!d.richMessageId)return false;
   const fileId=ctx.message?.voice?.file_id as string|undefined;if(!fileId)return false;
   await setSessionStep(userId,SessionStep.REMINDER_AWAITING_DATETIME,{...d,text:VOICE_NOTE_TEXT,voiceFileId:fileId} as SessionDraft);
   await ctx.api.editMessageText(d.richChatId,d.richMessageId,promptCard("📅 Дата и время","🎙️ Голосовое напоминание сохранено. Введите дату и время: DD.MM.YYYY HH:mm."));
