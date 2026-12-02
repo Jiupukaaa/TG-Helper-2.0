@@ -261,7 +261,8 @@ remindersRichComposer.callbackQuery("reminders:rich:cancel",async ctx=>{
 export async function handleReminderRichTextInput(ctx:any,userId:number):Promise<boolean>{
   const session=await getSession(userId);if(!session)return false;
   const d=(session.draft as RichDraft|null)??{};
-  if(d.richChatId!==ctx.chat?.id||!d.richMessageId)return false;
+  if(d.richChatId!==undefined&&d.richChatId!==ctx.chat?.id)return true;
+  if(!d.richChatId||!d.richMessageId)return false;
   const text=(ctx.message?.text as string|undefined)?.trim();if(!text)return false;
   const updatePrompt=async(card:InputRichMessage)=>ctx.api.editMessageText(d.richChatId!,d.richMessageId!,card);
   if(session.step===SessionStep.REMINDER_AWAITING_TEXT){
