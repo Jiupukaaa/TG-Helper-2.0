@@ -156,6 +156,28 @@ async function recoverProcessingSession(api: any, session: SavedSortSession): Pr
     return;
   }
 
+  const pendingComment = await getSavedCommentSession(session.userId);
+  if (pendingComment?.mode === "SORT" && pendingComment.savedItemId === session.currentItemId) {
+    const awaiting = await transitionSavedSortSession(
+      session.userId,
+      session.chatId,
+      session.messageId,
+      session.currentItemId,
+      "PROCESSING",
+      "AWAITING_COMMENT",
+    );
+    if (awaiting) {
+      const current = await getOwnedSavedItem(session.userId, session.currentItemId);
+      if (current) {
+        await editCard(api, session.chatId, session.messageId, session.userId, current, {
+          awaitingComment: true,
+          notice: "Восстановлен незавершённый запрос комментария.",
+        });
+        return;
+      }
+    }
+  }
+
   const current = await getOwnedSavedItem(session.userId, session.currentItemId);
   if (current) {
     const restored = await transitionSavedSortSession(
@@ -338,7 +360,7 @@ savedRichComposer.callbackQuery(/^saved:sort:rich:like:(\d+)$/, async (ctx) => {
     return;
   }
   const claimed = await transitionSavedSortSession(
-    user.id, session.chatId, session.messageId, itemId, "ACTIVE", "AWAITING_COMMENT",
+    user.id, session.chatId, session.messageId, itemId, "ACTIVE", "PROCESSING",
   );
   if (!claimed) {
     await ctx.answerCallbackQuery({ text: "Это действие уже обрабатывается.", show_alert: true });
@@ -347,9 +369,17 @@ savedRichComposer.callbackQuery(/^saved:sort:rich:like:(\d+)$/, async (ctx) => {
   const started = await beginSavedComment(user.id, itemId, "SORT");
   if (!started) {
     await transitionSavedSortSession(
-      user.id, session.chatId, session.messageId, itemId, "AWAITING_COMMENT", "ACTIVE",
+      user.id, session.chatId, session.messageId, itemId, "PROCESSING", "ACTIVE",
     );
     await ctx.answerCallbackQuery({ text: "Не удалось начать комментарий.", show_alert: true });
+    return;
+  }
+  const awaiting = await transitionSavedSortSession(
+    user.id, session.chatId, session.messageId, itemId, "PROCESSING", "AWAITING_COMMENT",
+  );
+  if (!awaiting) {
+    await cancelSavedComment(user.id);
+    await ctx.answerCallbackQuery({ text: "Сортировка уже изменилась. Попробуйте ещё раз.", show_alert: true });
     return;
   }
   await ctx.answerCallbackQuery({ text: "Запись понравилась." });
@@ -406,6 +436,10 @@ savedRichComposer.callbackQuery("saved:sort:rich:stop", async (ctx) => {
   const session = await getMatchingSession(ctx, user.id);
   if (!session) {
     await ctx.answerCallbackQuery({ text: "Сортировка уже завершена.", show_alert: true });
+    return;
+  }
+  if (session.status === "PROCESSING") {
+    await ctx.answerCallbackQuery({ text: "Сейчас обрабатывается действие. Нажмите «Стоп» ещё раз через секунду.", show_alert: true });
     return;
   }
   const finished = await finishSavedSortSession(user.id, session.chatId, session.messageId);
