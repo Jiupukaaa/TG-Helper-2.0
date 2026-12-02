@@ -153,7 +153,7 @@ function listPageFromCallback(data: string) { const n = Number(data); return Num
 
 shiftsRichComposer.command("shifts", async (ctx, next) => {
   if (!env.SHIFTS_RICH_ENABLED) return next();
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) {
     await ctx.reply("Сначала завершите или отмените текущий сценарий. Затем откройте график снова.");
