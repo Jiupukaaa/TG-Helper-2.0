@@ -40,14 +40,17 @@ function listCard(notes: Awaited<ReturnType<typeof listNotes>>, page: number): I
     { type: "paragraph", text: notes.length ? `Всего заметок: ${notes.length}. Нажмите на запись, чтобы раскрыть её содержимое.` : "Заметок пока нет. Создайте первую!" },
   ];
 
-  // Each note is a native expandable Details block, so the whole list stays in this message.
   for (let i = 0; i < visible.length; i++) {
     const note = visible[i]!;
     const number = safePage * PAGE_SIZE + i + 1;
+    const urls = note.text.match(/https?:\\/\\/[^\\s<>()]+/gi) ?? [];
+    const isLink = !note.voiceFileId && urls.length > 0;
     const preview = note.text.replace(/\\s+/g, " ").trim();
     const summaryText = note.voiceFileId
       ? `🎙️ #${number} — Голосовая заметка`
-      : `📝 #${number} — ${preview.slice(0, 64)}${preview.length > 64 ? "…" : ""}`;
+      : isLink
+        ? `🔗 #${number} — Ссылка`
+        : `📝 #${number} — ${preview.slice(0, 64)}${preview.length > 64 ? "…" : ""}`;
 
     const detailBlocks: InputRichBlock[] = note.voiceFileId
       ? [
@@ -57,7 +60,12 @@ function listCard(notes: Awaited<ReturnType<typeof listNotes>>, page: number): I
             { text: "🎙️ Перезаписать", data: `notes:rich:replace:${note.id}` },
           ]),
         ]
-      : [{ type: "paragraph", text: note.text }];
+      : isLink
+        ? [
+            { type: "paragraph", text: urls.join("\\n") },
+            ...(preview !== urls.join(" ") ? [{ type: "paragraph", text: preview }] : []),
+          ]
+        : [{ type: "paragraph", text: note.text }];
 
     detailBlocks.push(buttons([
       { text: "✏️ Изменить", data: `notes:rich:edit:${note.id}` },
