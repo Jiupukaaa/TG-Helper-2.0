@@ -189,6 +189,11 @@ savedRichComposer.callbackQuery("saved:rich:bulk", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const items = await listSavedItems(user.id);
   if (!items.length) { await ctx.answerCallbackQuery({ text: "Список пуст." }); return; }
+  const active = await getSession(user.id);
+  if (active && active.step !== SessionStep.IDLE) {
+    await ctx.answerCallbackQuery({ text: "Сначала завершите или отмените текущий сценарий.", show_alert: true });
+    return;
+  }
   await setSessionStep(user.id, SessionStep.IDLE, { ids: [] });
   await ctx.answerCallbackQuery();
   await renderSavedBulk(ctx, user.id, []);
@@ -210,6 +215,11 @@ async function renderSavedBulk(ctx: any, userId: number, selected: number[]): Pr
 savedRichComposer.callbackQuery(/^saved:rich:bulk_toggle:(\d+)$/, async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const id = Number(ctx.match[1]);
+  const items = await listSavedItems(user.id);
+  if (!items.some((item) => item.id === id)) {
+    await ctx.answerCallbackQuery({ text: "Эта сохранёнка больше недоступна.", show_alert: true });
+    return;
+  }
   const session = await getSession(user.id);
   const draft = (session?.draft as { ids?: number[] } | null) ?? {};
   const ids = new Set(draft.ids ?? []);
