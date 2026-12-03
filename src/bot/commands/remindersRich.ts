@@ -35,7 +35,7 @@ function promptCard(title:string, prompt:string, rows:Array<Array<{text:string;d
   return {blocks:[{type:"heading",size:2,text:title},{type:"paragraph",text:prompt},...rows.map(buttons),buttons([{text:"❌ Отмена",data:"reminders:rich:cancel",style:"danger"}])]};
 }
 function listCard(items:Reminder[],page:number,tz:string):InputRichMessage {
-  const groups:Array<{id:number; first:Reminder; count:number}>=[];
+  const groups:Array<{id:number; first:Reminder; count:number}>= [];
   const seen=new Set<string>();
   for(const item of items){
     const key=item.repeatGroupId ?? `single-${item.id}`;
@@ -49,12 +49,22 @@ function listCard(items:Reminder[],page:number,tz:string):InputRichMessage {
   const visible=groups.slice(p*PAGE_SIZE,(p+1)*PAGE_SIZE);
   const blocks:InputRichBlock[]=[
     {type:"heading",size:2,text:"🔔 Ваши напоминания"},
-    {type:"paragraph",text:groups.length?`Активных напоминаний: ${groups.length}. Выберите запись.`:"Напоминаний пока нет. Создайте первое!"},
+    {type:"paragraph",text:groups.length?`Активных напоминаний: ${groups.length}. Нажмите на напоминание, чтобы раскрыть текст и действия.`:"Напоминаний пока нет. Создайте первое!"},
   ];
-  for(let i=0;i<visible.length;i+=2){
-    blocks.push(buttons(visible.slice(i,i+2).map((g,j)=>({text:`${g.first.repeatGroupId?"🔁":"⏰"} #${p*PAGE_SIZE+i+j+1}`,data:`reminders:rich:view:${g.id}`}))));
+  for(let i=0;i<visible.length;i++){
     const g=visible[i]!;
-    blocks.push({type:"paragraph",text:`${g.first.repeatGroupId?repeatLabel(g.first.repeatRule)+" · "+g.count+" срабатываний · ":""}${formatLocalDateTime(g.first.dueAt,tz)} · ${reminderTitle(g.first).slice(0,72)}`});
+    const first=g.first;
+    const number=p*PAGE_SIZE+i+1;
+    const preview=first.voiceFileId ? "Голосовое напоминание" : first.text.replace(/\\s+/g," ").trim();
+    const summary=`${first.repeatGroupId?"🔁":"⏰"} #${number} — ${preview.slice(0,64)}${preview.length>64?"…":""}`;
+    const detailBlocks:InputRichBlock[]=[
+      {type:"paragraph",text:first.voiceFileId?"🎙️ Голосовое напоминание":first.text},
+      {type:"paragraph",text:`${first.repeatGroupId?repeatLabel(first.repeatRule)+" · "+g.count+" срабатываний\\n":""}Следующее: ${formatLocalDateTime(first.dueAt,tz)}`},
+      buttons([{text:"✏️ Изменить",data:`reminders:rich:edit:${first.id}`},{text:"🗑 Удалить",data:`reminders:rich:delete:${first.id}`,style:"danger"}]),
+    ];
+    if(first.voiceFileId) detailBlocks.push(buttons([{text:"▶️ Прослушать",data:`reminders:rich:voice:${first.id}`}]));
+    if(g.count>1) detailBlocks.push(buttons([{text:"❌ Удалить одно срабатывание",data:`reminders:rich:instances:${first.id}:0`,style:"danger"}]));
+    blocks.push({type:"details",summary,blocks:detailBlocks});
   }
   if(pages>1){
     const nav=[] as Array<{text:string;data:string}>;
