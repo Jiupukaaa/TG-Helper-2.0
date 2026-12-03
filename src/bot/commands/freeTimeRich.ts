@@ -158,17 +158,17 @@ freeTimeRichComposer.callbackQuery("shift:free:rich:start", async (ctx) => {
     await ctx.reply("Сначала завершите или отмените текущий сценарий. Затем откройте «Свободное время» снова.");
     return;
   }
-  await setSessionStep(user.id, SessionStep.SHIFT_FREE_TIME_SELECTING, {});
+  const message = ctx.callbackQuery.message;
+  if (!message) return;
+  const draft: FreeDraft = { richChatId: message.chat.id, richMessageId: message.message_id };
   try {
-    const message = await ctx.api.sendRichMessage(ctx.callbackQuery.message!.chat.id, modeCard());
-    await setSessionStep(user.id, SessionStep.SHIFT_FREE_TIME_SELECTING, {
-      richChatId: message.chat?.id ?? ctx.callbackQuery.message!.chat.id,
-      richMessageId: message.message_id,
-    });
+    // Reuse the current schedule menu message instead of sending a second message.
+    await ctx.api.editMessageText(message.chat.id, message.message_id, modeCard());
+    await setSessionStep(user.id, SessionStep.SHIFT_FREE_TIME_SELECTING, draft);
   } catch (error) {
     console.error("Could not start Rich free-time flow:", error instanceof Error ? error.message : String(error));
     await clearSession(user.id);
-    await ctx.reply("Не удалось открыть Rich-календарь. Попробуйте ещё раз или воспользуйтесь старым способом.");
+    await ctx.reply("Не удалось открыть расчёт свободного времени. Попробуйте ещё раз.");
   }
 });
 
@@ -295,9 +295,7 @@ freeTimeRichComposer.callbackQuery("shift:free:rich:restart", async (ctx) => {
     await ctx.answerCallbackQuery({ text: "Сначала завершите текущий сценарий.", show_alert: true });
     return;
   }
-  await setSessionStep(user.id, SessionStep.SHIFT_FREE_TIME_SELECTING, {
-    richChatId: message.chat.id,
-    richMessageId: message.message_id,
-  });
+  const draft: FreeDraft = { richChatId: message.chat.id, richMessageId: message.message_id };
+  await setSessionStep(user.id, SessionStep.SHIFT_FREE_TIME_SELECTING, draft);
   await ctx.api.editMessageText(message.chat.id, message.message_id, modeCard());
 });
