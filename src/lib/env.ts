@@ -7,6 +7,7 @@ export interface RuntimeEnv {
   NOTES_RICH_ENABLED?: string;
   REMINDERS_RICH_ENABLED?: string;
   SHIFTS_RICH_ENABLED?: string;
+  TODAY_RICH_ENABLED?: string;
 }
 
 let currentEnv: RuntimeEnv | undefined;
@@ -46,6 +47,9 @@ export const env = {
   },
   get SHIFTS_RICH_ENABLED(): boolean {
     return currentEnv?.SHIFTS_RICH_ENABLED?.trim().toLowerCase() === "true";
+  },
+  get TODAY_RICH_ENABLED(): boolean {
+    return currentEnv?.TODAY_RICH_ENABLED?.trim().toLowerCase() === "true";
   },
 };
 
