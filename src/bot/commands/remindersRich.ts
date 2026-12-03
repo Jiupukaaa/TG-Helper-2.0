@@ -59,7 +59,7 @@ function listCard(items:Reminder[],page:number,tz:string):InputRichMessage {
     const summary=`${first.repeatGroupId?"🔁":"⏰"} #${number} — ${preview.slice(0,64)}${preview.length>64?"…":""}`;
     const detailBlocks:InputRichBlock[]=[
       {type:"paragraph",text:first.voiceFileId?"🎙️ Голосовое напоминание":first.text},
-      {type:"paragraph",text:\`${first.repeatGroupId?repeatLabel(first.repeatRule)+" · "+g.count+" срабатываний\n":""}Следующее: ${formatLocalDateTime(first.dueAt,tz)}\`},
+      {type:"paragraph",text:`${first.repeatGroupId?repeatLabel(first.repeatRule)+" · "+g.count+" срабатываний\n":""}Следующее: ${formatLocalDateTime(first.dueAt,tz)}`},
       buttons([{text:"✏️ Изменить",data:`reminders:rich:edit:${first.id}`},{text:"🗑 Удалить",data:`reminders:rich:delete:${first.id}`,style:"danger"}]),
     ];
     if(first.voiceFileId) detailBlocks.push(buttons([{text:"▶️ Прослушать",data:`reminders:rich:voice:${first.id}`}]));
