@@ -3,7 +3,6 @@ import type { InputRichBlock, InputRichMessage } from "grammy/types";
 import { SessionStep } from "@/db/types";
 import { getOrCreateUser, getSession, setSessionStep, clearSession } from "@/bot/session";
 import { createNote, createVoiceNote, deleteNote, getOwnedNote, listNotes, replaceVoiceNote, updateNote, ValidationError } from "@/services/notesService";
-import { paginateNoteText } from "@/lib/notePagination";
 
 export const notesRichComposer = new Composer();
 
@@ -64,24 +63,36 @@ function detailCard(
   noteId: number,
   number: number,
   text: string,
-  page: number,
-  totalPages: number,
   isVoice: boolean,
 ): InputRichMessage {
   const blocks: InputRichBlock[] = [
     { type: "heading", size: 2, text: `📝 Заметка #${number}` },
-    { type: "paragraph", text },
   ];
-  if (totalPages > 1) {
-    blocks.push({ type: "paragraph", text: `📄 Страница ${page + 1} из ${totalPages}` });
-    const nav: Array<{ text: string; data: string }> = [];
-    if (page > 0) nav.push({ text: "‹", data: `notes:rich:view:${noteId}:${page - 1}` });
-    if (page < totalPages - 1) nav.push({ text: "›", data: `notes:rich:view:${noteId}:${page + 1}` });
-    blocks.push(buttons(nav));
+  if (isVoice) {
+    blocks.push({ type: "paragraph", text: "🎙️ Голосовое сообщение" });
+    blocks.push(buttons([
+      { text: "▶️ Прослушать", data: `notes:rich:voice:${noteId}` },
+      { text: "🎙️ Перезаписать", data: `notes:rich:replace:${noteId}` },
+    ]));
+  } else {
+    const normalized = text.replace(/\\s+/g, " ").trim();
+    const previewLength = 180;
+    if (text.length > previewLength) {
+      const preview = normalized.slice(0, previewLength).trimEnd() + "…";
+      blocks.push({
+        type: "details",
+        summary: preview + "  Читать полностью",
+        blocks: [{ type: "paragraph", text }],
+      });
+    } else {
+      blocks.push({ type: "paragraph", text });
+    }
+    blocks.push(buttons([{ text: "✏️ Изменить", data: `notes:rich:edit:${noteId}` }]));
   }
-  if (isVoice) blocks.push(buttons([{ text: "▶️ Прослушать", data: `notes:rich:voice:${noteId}` }, { text: "🎙️ Перезаписать", data: `notes:rich:replace:${noteId}` }]));
-  else blocks.push(buttons([{ text: "✏️ Изменить", data: `notes:rich:edit:${noteId}` }]));
-  blocks.push(buttons([{ text: "🗑 Удалить", data: `notes:rich:delete:${noteId}`, style: "danger" }, { text: "⬅️ К списку", data: "notes:rich:list:0" }]));
+  blocks.push(buttons([
+    { text: "🗑 Удалить", data: `notes:rich:delete:${noteId}`, style: "danger" },
+    { text: "⬅️ К списку", data: "notes:rich:list:0" },
+  ]));
   return { blocks };
 }
 
@@ -133,7 +144,7 @@ async function activeRichDraft(ctx: any, userId: number): Promise<{ session: Non
   return { session, draft };
 }
 
-async function showNote(ctx: any, userId: number, noteId: number, page: number): Promise<void> {
+async function showNote(ctx: any, userId: number, noteId: number, _page: number): Promise<void> {
   const note = await getOwnedNote(userId, noteId);
   if (!note) {
     await ctx.reply("Заметка не найдена или уже удалена.");
@@ -141,13 +152,11 @@ async function showNote(ctx: any, userId: number, noteId: number, page: number):
   }
   const notes = await listNotes(userId);
   const number = notes.findIndex((item) => item.id === noteId) + 1;
-  if (note.voiceFileId) {
-    await ctx.api.editMessageText(ctx.callbackQuery.message.chat.id, ctx.callbackQuery.message.message_id, detailCard(noteId, number, "🎙️ Голосовое сообщение", 0, 1, true));
-    return;
-  }
-  const pages = paginateNoteText(note.text);
-  const safePage = Math.max(0, Math.min(page, pages.length - 1));
-  await ctx.api.editMessageText(ctx.callbackQuery.message.chat.id, ctx.callbackQuery.message.message_id, detailCard(noteId, number, pages[safePage]!, safePage, pages.length, false));
+  await ctx.api.editMessageText(
+    ctx.callbackQuery.message.chat.id,
+    ctx.callbackQuery.message.message_id,
+    detailCard(noteId, number, note.text, Boolean(note.voiceFileId)),
+  );
 }
 
 notesRichComposer.command("notes", async (ctx, next) => {
@@ -164,7 +173,7 @@ notesRichComposer.callbackQuery("menu:notes", async (ctx, next) => {
   if (!richAvailable(ctx)) return next();
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
-  await ctx.api.sendRichMessage(ctx.callbackQuery.message!.chat.id, listCard(await listNotes(user.id), 0));
+  await ctx.api.editMessageText(ctx.callbackQuery.message!.chat.id, ctx.callbackQuery.message!.message_id, listCard(await listNotes(user.id), 0));
 });
 
 notesRichComposer.callbackQuery("notes:rich:noop", async (ctx) => { await ctx.answerCallbackQuery(); });

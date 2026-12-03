@@ -19,7 +19,7 @@ function formatUpcomingShifts(
   shifts: Awaited<ReturnType<typeof listShiftsInRange>>,
   timezone: string,
 ): string {
-  return shifts.slice(0, 8).map((shift) => {
+  return shifts.map((shift) => {
     const local = DateTime.fromJSDate(shift.startAt, { zone: "utc" }).setZone(timezone);
     return `• ${local.toFormat("dd.MM HH:mm")}${shift.name ? ` — ${shift.name}` : ""}`;
   }).join("\n");

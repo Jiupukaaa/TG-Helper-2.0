@@ -135,7 +135,7 @@ remindersRichComposer.callbackQuery("menu:reminders",async(ctx,next)=>{
   if(!available(ctx)) return next();
   await ctx.answerCallbackQuery();
   const user=await getOrCreateUser(BigInt(ctx.from.id));
-  await ctx.api.sendRichMessage(ctx.callbackQuery.message!.chat.id,listCard(await listReminders(user.id),0,user.timezone));
+  await ctx.api.editMessageText(ctx.callbackQuery.message!.chat.id,ctx.callbackQuery.message!.message_id,listCard(await listReminders(user.id),0,user.timezone));
 });
 remindersRichComposer.callbackQuery("reminders:rich:noop",async ctx=>{await ctx.answerCallbackQuery();});
 remindersRichComposer.callbackQuery(/^reminders:rich:list:(\d+)$/,async ctx=>{

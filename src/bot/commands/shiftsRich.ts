@@ -145,7 +145,12 @@ async function editCard(ctx: any, draft: Draft, message: InputRichMessage) {
   if (!draft.richChatId || !draft.richMessageId) return;
   await ctx.api.editMessageText(draft.richChatId, draft.richMessageId, message);
 }
-async function showMenu(ctx: any, chatId: number) {
+async function showMenu(ctx: any, chatId: number, edit = false) {
+  const message = ctx.callbackQuery?.message;
+  if (edit && message) {
+    await ctx.api.editMessageText(message.chat.id, message.message_id, menuCard());
+    return;
+  }
   await ctx.api.sendRichMessage(chatId, menuCard());
 }
 async function startFlow(ctx: any, userId: number, draft: Draft, step: string, message: InputRichMessage) {
@@ -186,7 +191,7 @@ shiftsRichComposer.callbackQuery("menu:shifts", async (ctx, next) => {
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
-  await showMenu(ctx, ctx.callbackQuery.message!.chat.id);
+  await showMenu(ctx, ctx.callbackQuery.message!.chat.id, true);
 });
 shiftsRichComposer.callbackQuery("shift:rich:noop", async (ctx) => { await ctx.answerCallbackQuery(); });
 shiftsRichComposer.callbackQuery("shift:rich:cancel", async (ctx) => {
