@@ -132,6 +132,22 @@ async function editRichCalendar(ctx: any, userId: number, monthIso: string): Pro
   await ctx.api.editMessageText(message.chat.id, message.message_id, card);
 }
 
+async function showCalendarError(ctx: any, message: string): Promise<void> {
+  const current = ctx.callbackQuery?.message;
+  if (!current) return;
+  try {
+    await ctx.api.editMessageText(current.chat.id, current.message_id, {
+      blocks: [
+        { type: "heading", size: 2, text: "⚠️ Не удалось открыть календарь" },
+        { type: "paragraph", text: message },
+        richButtons([{ text: "🏠 Главное меню", data: "menu:main" }]),
+      ],
+    });
+  } catch (error) {
+    console.error("Could not display Rich calendar error in-place:", error instanceof Error ? error.message : String(error));
+  }
+}
+
 shiftCalendarComposer.command("calendar", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   try {
@@ -163,7 +179,7 @@ shiftCalendarComposer.callbackQuery(/^shift:calendar:rich:month:(\d{4}-\d{2}-\d{
     await editRichCalendar(ctx, user.id, ctx.match[1]!);
   } catch (error) {
     console.error("Could not edit Rich shift calendar:", error instanceof Error ? error.message : String(error));
-    await ctx.reply("Не удалось обновить календарь. Откройте /calendar ещё раз.");
+    await showCalendarError(ctx, "Не удалось обновить календарь. Попробуйте открыть раздел ещё раз.");
   }
 });
 
@@ -196,6 +212,6 @@ shiftCalendarComposer.callbackQuery("shift:calendar", async (ctx) => {
     await editRichCalendar(ctx, user.id, DateTime.now().setZone(user.timezone).toFormat("yyyy-MM-01"));
   } catch (error) {
     console.error("Could not open Rich shift calendar:", error instanceof Error ? error.message : String(error));
-    await ctx.reply("Не удалось открыть календарь. Попробуйте /calendar ещё раз.");
+    await showCalendarError(ctx, "Попробуйте открыть раздел ещё раз.");
   }
 });
