@@ -37,7 +37,7 @@ function savedButtons(items: Array<{ text: string; data: string; style?: "succes
 function savedMenuCard(total: number, pending: number): InputRichMessage {
   return { blocks: [
     { type: "heading", size: 2, text: "🔖 Сохранёнки" },
-    { type: "paragraph", text: "Всего записей: " + total + "\\nОжидают сортировки: " + pending },
+    { type: "paragraph", text: "Всего записей: " + total + "\nОжидают сортировки: " + pending },
     savedButtons([{ text: "📚 Все сохранёнки", data: "saved:rich:list:ALL:0" }]),
     savedButtons([{ text: "🔄 Начать сортировку", data: "saved:sort:rich:start", style: "success" }]),
     savedButtons([{ text: "➕ Как добавить", data: "saved:rich:add_help" }]),
@@ -54,7 +54,7 @@ function savedListCard(all: SavedItem[], filter: SavedFilter, page: number): Inp
     " · 🖼️ " + all.filter((x) => x.type === "PHOTO").length + " · 🎞️ " + all.filter((x) => x.type === "GIF").length;
   const blocks: InputRichBlock[] = [
     { type: "heading", size: 2, text: "📚 Сохранёнки" },
-    { type: "paragraph", text: counts + "\\nФильтр: " + (filter === "ALL" ? "Все" : filter === "LINK" ? "Ссылки" : filter === "PHOTO" ? "Фото" : "GIF") },
+    { type: "paragraph", text: counts + "\nФильтр: " + (filter === "ALL" ? "Все" : filter === "LINK" ? "Ссылки" : filter === "PHOTO" ? "Фото" : "GIF") },
     savedButtons([
       { text: filter === "ALL" ? "✓ Все" : "Все", data: "saved:rich:list:ALL:0" },
       { text: filter === "LINK" ? "✓ Ссылки" : "🔗 Ссылки", data: "saved:rich:list:LINK:0" },
@@ -68,7 +68,7 @@ function savedListCard(all: SavedItem[], filter: SavedFilter, page: number): Inp
   for (const item of visible) {
     const number = all.findIndex((entry) => entry.id === item.id) + 1;
     const label = item.type === "LINK" ? "🔗 Ссылка" : item.type === "PHOTO" ? "🖼️ Фото" : "🎞️ GIF";
-    blocks.push({ type: "paragraph", text: "#" + number + " " + label + (item.comment ? "\\n💬 " + item.comment : "") });
+    blocks.push({ type: "paragraph", text: "#" + number + " " + label + (item.comment ? "\n💬 " + item.comment : "") });
     blocks.push(savedButtons([{ text: "Открыть #" + number, data: "saved:rich:view:" + item.id }]));
   }
   if (pages > 1) blocks.push(savedButtons([
@@ -125,13 +125,13 @@ savedRichComposer.callbackQuery("saved:rich:add_help", async (ctx) => {
     savedButtons([{ text: "⬅️ К сохранёнкам", data: "menu:saved" }]),
   ] });
 });
-savedRichComposer.callbackQuery(/^saved:rich:list:(ALL|LINK|PHOTO|GIF):(\\d+)$/, async (ctx) => {
+savedRichComposer.callbackQuery(/^saved:rich:list:(ALL|LINK|PHOTO|GIF):(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const items = await listSavedItems(user.id);
   await editSavedCard(ctx, savedListCard(items, ctx.match[1] as SavedFilter, Number(ctx.match[2])));
 });
-savedRichComposer.callbackQuery(/^saved:rich:view:(\\d+)$/, async (ctx) => {
+savedRichComposer.callbackQuery(/^saved:rich:view:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const id = Number(ctx.match[1]);
@@ -140,7 +140,7 @@ savedRichComposer.callbackQuery(/^saved:rich:view:(\\d+)$/, async (ctx) => {
   const all = await listSavedItems(user.id);
   await editSavedCard(ctx, savedDetailCard(item, all.findIndex((x) => x.id === id) + 1));
 });
-savedRichComposer.callbackQuery(/^saved:rich:send:(\\d+)$/, async (ctx) => {
+savedRichComposer.callbackQuery(/^saved:rich:send:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const item = await getOwnedSavedItem(user.id, Number(ctx.match[1]));
@@ -148,7 +148,7 @@ savedRichComposer.callbackQuery(/^saved:rich:send:(\\d+)$/, async (ctx) => {
   if (item.type === "PHOTO") await ctx.api.sendPhoto(ctx.chat.id, item.fileId);
   else if (item.type === "GIF") await ctx.api.sendAnimation(ctx.chat.id, item.fileId);
 });
-savedRichComposer.callbackQuery(/^saved:rich:delete:(\\d+)$/, async (ctx) => {
+savedRichComposer.callbackQuery(/^saved:rich:delete:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const id = Number(ctx.match[1]);
   await editSavedCard(ctx, { blocks: [
@@ -157,7 +157,7 @@ savedRichComposer.callbackQuery(/^saved:rich:delete:(\\d+)$/, async (ctx) => {
     savedButtons([{ text: "Да, удалить", data: "saved:rich:delete_confirm:" + id, style: "danger" }, { text: "Отмена", data: "saved:rich:view:" + id }]),
   ] });
 });
-savedRichComposer.callbackQuery(/^saved:rich:delete_confirm:(\\d+)$/, async (ctx) => {
+savedRichComposer.callbackQuery(/^saved:rich:delete_confirm:(\d+)$/, async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   await ctx.answerCallbackQuery();
   const deleted = await deleteSavedItem(user.id, Number(ctx.match[1]));
@@ -165,7 +165,7 @@ savedRichComposer.callbackQuery(/^saved:rich:delete_confirm:(\\d+)$/, async (ctx
   await editSavedCard(ctx, savedListCard(items, "ALL", 0));
   if (!deleted) await ctx.reply("Запись уже была удалена.");
 });
-savedRichComposer.callbackQuery(/^saved:rich:comment:(\\d+)$/, async (ctx) => {
+savedRichComposer.callbackQuery(/^saved:rich:comment:(\d+)$/, async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const id = Number(ctx.match[1]);
   if (!await beginSavedComment(user.id, id, "ADD")) {
@@ -205,7 +205,7 @@ async function renderSavedBulk(ctx: any, userId: number, selected: number[]): Pr
   blocks.push(savedButtons([{ text: "❌ Отмена", data: "menu:saved" }]));
   await editSavedCard(ctx, { blocks });
 }
-savedRichComposer.callbackQuery(/^saved:rich:bulk_toggle:(\\d+)$/, async (ctx) => {
+savedRichComposer.callbackQuery(/^saved:rich:bulk_toggle:(\d+)$/, async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const id = Number(ctx.match[1]);
   const session = await getSession(user.id);
