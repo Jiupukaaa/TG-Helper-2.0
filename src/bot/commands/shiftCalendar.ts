@@ -31,11 +31,15 @@ async function buildCalendar(userId: number, timezone: string, monthIso?: string
     { zone: timezone },
   ).startOf("month");
   if (!month.isValid) throw new Error("Invalid calendar month");
-  const shifts = await listShiftsInRange(
+  const monthEnd = month.plus({ months: 1 });
+  const shifts = (await listShiftsInRange(
     userId,
     month.toUTC().toJSDate(),
-    month.plus({ months: 1 }).toUTC().toJSDate(),
-  );
+    monthEnd.toUTC().toJSDate(),
+  )).filter((shift) => {
+    const localStart = DateTime.fromJSDate(shift.startAt, { zone: "utc" }).setZone(timezone);
+    return localStart >= month && localStart < monthEnd;
+  });
   const byDay = new Map<number, number>();
   for (const shift of shifts) {
     const day = DateTime.fromJSDate(shift.startAt, { zone: "utc" }).setZone(timezone).day;
