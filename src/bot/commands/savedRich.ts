@@ -145,8 +145,10 @@ savedRichComposer.callbackQuery(/^saved:rich:send:(\d+)$/, async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const item = await getOwnedSavedItem(user.id, Number(ctx.match[1]));
   if (!item?.fileId) { await ctx.reply("Файл сохранёнки не найден."); return; }
-  if (item.type === "PHOTO") await ctx.api.sendPhoto(ctx.chat.id, item.fileId);
-  else if (item.type === "GIF") await ctx.api.sendAnimation(ctx.chat.id, item.fileId);
+  const chatId = ctx.chat?.id ?? ctx.callbackQuery.message?.chat.id;
+  if (!chatId) return;
+  if (item.type === "PHOTO") await ctx.api.sendPhoto(chatId, item.fileId);
+  else if (item.type === "GIF") await ctx.api.sendAnimation(chatId, item.fileId);
 });
 savedRichComposer.callbackQuery(/^saved:rich:delete:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
