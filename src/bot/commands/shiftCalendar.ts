@@ -175,11 +175,15 @@ shiftCalendarComposer.callbackQuery(/^shift:calendar:rich:copy:(\d{4}-\d{2}-\d{2
     await ctx.reply("Не удалось подготовить список смен. Откройте календарь ещё раз.");
     return;
   }
-  const shifts = await listShiftsInRange(
+  const monthEnd = month.plus({ months: 1 });
+  const shifts = (await listShiftsInRange(
     user.id,
     month.toUTC().toJSDate(),
-    month.plus({ months: 1 }).toUTC().toJSDate(),
-  );
+    monthEnd.toUTC().toJSDate(),
+  )).filter((shift) => {
+    const localStart = DateTime.fromJSDate(shift.startAt, { zone: "utc" }).setZone(user.timezone);
+    return localStart >= month && localStart < monthEnd;
+  });
   const upcoming = formatUpcomingShifts(shifts, user.timezone);
   if (upcoming) await ctx.reply(upcoming);
   else await ctx.reply("В этом месяце смен нет.");
