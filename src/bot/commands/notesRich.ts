@@ -37,15 +37,36 @@ function listCard(notes: Awaited<ReturnType<typeof listNotes>>, page: number): I
   const visible = notes.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const blocks: InputRichBlock[] = [
     { type: "heading", size: 2, text: "📝 Ваши заметки" },
-    { type: "paragraph", text: notes.length ? `Всего заметок: ${notes.length}. Выберите запись для просмотра.` : "Заметок пока нет. Создайте первую!" },
+    { type: "paragraph", text: notes.length ? `Всего заметок: ${notes.length}. Нажмите на запись, чтобы раскрыть её содержимое.` : "Заметок пока нет. Создайте первую!" },
   ];
-  for (let i = 0; i < visible.length; i += 2) {
-    const row = visible.slice(i, i + 2).map((note, offset) => ({
-      text: `${note.voiceFileId ? "🎙️" : "📝"} #${safePage * PAGE_SIZE + i + offset + 1}`,
-      data: `notes:rich:view:${note.id}:0`,
-    }));
-    blocks.push(buttons(row));
+
+  // Each note is a native expandable Details block, so the whole list stays in this message.
+  for (let i = 0; i < visible.length; i++) {
+    const note = visible[i]!;
+    const number = safePage * PAGE_SIZE + i + 1;
+    const preview = note.text.replace(/\\s+/g, " ").trim();
+    const summaryText = note.voiceFileId
+      ? `🎙️ #${number} — Голосовая заметка`
+      : `📝 #${number} — ${preview.slice(0, 64)}${preview.length > 64 ? "…" : ""}`;
+
+    const detailBlocks: InputRichBlock[] = note.voiceFileId
+      ? [
+          { type: "paragraph", text: "Голосовая заметка" },
+          buttons([
+            { text: "▶️ Прослушать", data: `notes:rich:voice:${note.id}` },
+            { text: "🎙️ Перезаписать", data: `notes:rich:replace:${note.id}` },
+          ]),
+        ]
+      : [{ type: "paragraph", text: note.text }];
+
+    detailBlocks.push(buttons([
+      { text: "✏️ Изменить", data: `notes:rich:edit:${note.id}` },
+      { text: "🗑 Удалить", data: `notes:rich:delete:${note.id}`, style: "danger" },
+    ]));
+
+    blocks.push({ type: "details", summary: summaryText, blocks: detailBlocks });
   }
+
   if (totalPages > 1) {
     const nav: Array<{ text: string; data: string }> = [];
     if (safePage > 0) nav.push({ text: "‹", data: `notes:rich:list:${safePage - 1}` });
@@ -58,7 +79,6 @@ function listCard(notes: Awaited<ReturnType<typeof listNotes>>, page: number): I
   blocks.push(buttons([{ text: "🏠 Главное меню", data: "menu:main" }]));
   return { blocks };
 }
-
 function detailCard(
   noteId: number,
   number: number,
