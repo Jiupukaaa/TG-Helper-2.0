@@ -3,7 +3,7 @@ import type { InputRichBlock, InputRichMessage } from "grammy/types";
 import { DateTime } from "luxon";
 import { SessionStep } from "@/db/types";
 import { getOrCreateUser, getSession, setSessionStep, clearSession } from "@/bot/session";
-import { freeTimeReport } from "@/bot/commands/shifts";
+import { freeTimeReport } from "@/bot/commands/shiftReports";
 
 export const freeTimeRichComposer = new Composer();
 type FreeDraft = {

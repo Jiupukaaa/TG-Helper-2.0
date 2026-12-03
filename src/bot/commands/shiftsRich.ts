@@ -3,7 +3,6 @@ import type { InputRichBlock, InputRichMessage } from "grammy/types";
 import { DateTime } from "luxon";
 import { SessionStep } from "@/db/types";
 import { clearSession, getOrCreateUser, getSession, setSessionStep } from "@/bot/session";
-import { env } from "@/lib/env";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
 import {
   createShifts, deleteAllShiftGroups, deleteShift, deleteShiftGroup,
@@ -168,7 +167,6 @@ async function updateDraft(ctx: any, userId: number, step: string, draft: Draft,
 function listPageFromCallback(data: string) { const n = Number(data); return Number.isInteger(n) && n >= 0 ? n : 0; }
 
 shiftsRichComposer.command("shifts", async (ctx, next) => {
-  if (!env.SHIFTS_RICH_ENABLED) return next();
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) {
@@ -202,7 +200,6 @@ shiftsRichComposer.callbackQuery("shift:rich:cancel", async (ctx) => {
   await editCard(ctx, current.draft, card("Действие отменено", [], [[{ text: "⬅️ К графику", data: "menu:shifts" }]]));
 });
 shiftsRichComposer.callbackQuery("shift:rich:manual:start", async (ctx) => {
-  if (!env.SHIFTS_RICH_ENABLED) { await ctx.answerCallbackQuery({ text: "Rich-интерфейс графика пока выключен.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
