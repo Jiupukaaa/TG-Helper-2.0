@@ -4,12 +4,11 @@ import { SessionStep } from "@/db/types";
 import { getOrCreateUser, getSession, setSessionStep, clearSession } from "@/bot/session";
 import { createNote, createVoiceNote, deleteNote, getOwnedNote, listNotes, replaceVoiceNote, updateNote, ValidationError } from "@/services/notesService";
 import { paginateNoteText } from "@/lib/notePagination";
-import { env } from "@/lib/env";
 
 export const notesRichComposer = new Composer();
 
 function richAvailable(ctx: any): boolean {
-  return env.NOTES_RICH_ENABLED && (ctx.chat?.type ?? ctx.callbackQuery?.message?.chat?.type) === "private";
+  return (ctx.chat?.type ?? ctx.callbackQuery?.message?.chat?.type) === "private";
 }
 
 type RichNoteDraft = {
