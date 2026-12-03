@@ -75,7 +75,7 @@ function detailCard(
       { text: "🎙️ Перезаписать", data: `notes:rich:replace:${noteId}` },
     ]));
   } else {
-    const normalized = text.replace(/\\s+/g, " ").trim();
+    const normalized = text.replace(/\s+/g, " ").trim();
     const previewLength = 180;
     if (text.length > previewLength) {
       const preview = normalized.slice(0, previewLength).trimEnd() + "…";
