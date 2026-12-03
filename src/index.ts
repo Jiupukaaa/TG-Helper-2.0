@@ -80,41 +80,28 @@ async function initializeRequest(env: Env): Promise<void> {
 
 export default {
   async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(request.url);
-    console.log("[TG-DIAG] Incoming request:", request.method, url.pathname);
     try {
       await initializeRequest(env);
     } catch (error) {
       console.error("D1 initialization failed:", error instanceof Error ? error.message : String(error));
-      console.error("[TG-DIAG] Request initialization failed.");
       return new Response("Database unavailable", { status: 500 });
     }
-    console.log("[TG-DIAG] Request initialization completed.");
 
+    const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
       return new Response("ok", { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
 
     if (request.method === "POST" && url.pathname === "/telegram") {
-      console.log("[TG-DIAG] Telegram endpoint matched.");
-      const receivedSecret = request.headers.get("x-telegram-bot-api-secret-token");
-      const expectedSecret = runtimeSecrets.TELEGRAM_WEBHOOK_SECRET;
-      if (receivedSecret !== expectedSecret) {
-        console.error("[TG-DIAG] Webhook secret check failed. Header present:", receivedSecret !== null);
+      if (request.headers.get("x-telegram-bot-api-secret-token") !== runtimeSecrets.TELEGRAM_WEBHOOK_SECRET) {
         return new Response("Unauthorized", { status: 401 });
       }
-      console.log("[TG-DIAG] Webhook secret check passed.");
 
       const updatePayload = await request.clone().json().catch(() => null) as { update_id?: unknown } | null;
       if (updatePayload && typeof updatePayload.update_id === "number" && Number.isSafeInteger(updatePayload.update_id)) {
-        console.log("[TG-DIAG] Telegram update received. update_id:", updatePayload.update_id);
         try {
           const claimed = await claimWebhookUpdate(updatePayload.update_id);
-          console.log("[TG-DIAG] Deduplication claim result:", claimed);
-          if (!claimed) {
-            console.warn("[TG-DIAG] Update skipped as duplicate. update_id:", updatePayload.update_id);
-            return new Response("ok", { status: 200 });
-          }
+          if (!claimed) return new Response("ok", { status: 200 });
         } catch (error) {
           // Deduplication is best-effort: never acknowledge and silently discard a
           // callback/message update just because the deduplication table is out of sync.
@@ -125,20 +112,17 @@ export default {
         }
       }
 
-      console.log("[TG-DIAG] Creating/getting bot instance.");
       const bot = getBot();
       await ensureBotCommands(bot);
-      console.log("[TG-DIAG] Starting grammY webhook callback.");
       try {
         const response = await webhookCallback(bot, "cloudflare-mod")(request);
-        console.log("[TG-DIAG] grammY webhook callback completed. HTTP status:", response.status);
         if (response.status >= 500) {
           console.error("Telegram webhook returned an internal error.");
           return new Response("ok", { status: 200 });
         }
         return response;
       } catch (error) {
-        console.error("[TG-DIAG] Telegram update processing threw:", error instanceof Error ? error.stack ?? error.message : String(error));
+        console.error("Telegram update processing failed:", error instanceof Error ? error.message : String(error));
         return new Response("ok", { status: 200 });
       }
     }
