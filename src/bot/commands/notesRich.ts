@@ -63,7 +63,7 @@ function listCard(notes: Awaited<ReturnType<typeof listNotes>>, page: number): I
       : isLink
         ? [
             { type: "paragraph", text: urls.join("\n") },
-            ...(preview !== urls.join(" ") ? [{ type: "paragraph", text: preview }] : []),
+            ...(preview !== urls.join(" ") ? [{ type: "paragraph" as const, text: preview }] : []),
           ]
         : [{ type: "paragraph", text: note.text }];
 
