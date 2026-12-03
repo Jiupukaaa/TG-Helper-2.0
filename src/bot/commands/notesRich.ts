@@ -45,7 +45,7 @@ function listCard(notes: Awaited<ReturnType<typeof listNotes>>, page: number): I
     const number = safePage * PAGE_SIZE + i + 1;
     const urls = note.text.match(/https?:\/\/[^\s<>()]+/gi) ?? [];
     const isLink = !note.voiceFileId && urls.length > 0;
-    const preview = note.text.replace(/\s+/g, " ").trim();
+    const preview = normalized;
     const summaryText = note.voiceFileId
       ? `🎙️ #${number} — Голосовая заметка`
       : isLink
