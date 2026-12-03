@@ -15,7 +15,7 @@ import { shiftCalendarComposer } from "./shiftCalendar";
 import { freeTimeRichComposer } from "./freeTimeRich";
 import { todayRichComposer } from "./todayRich";
 import { savedRichComposer, handleSavedRichTextInput } from "./savedRich";
-import { savedComposer, handleSavedTextInput, handleSavedPhotoInput, handleSavedGifInput, handleSavedVoiceInput } from "./saved";
+import { handleSavedTextInput, handleSavedPhotoInput, handleSavedGifInput, handleSavedVoiceInput } from "./savedInput";
 import { mainMenuRichComposer } from "./mainMenuRich";
 
 export function registerHandlers(bot: Bot): void {
@@ -26,7 +26,6 @@ export function registerHandlers(bot: Bot): void {
   bot.use(shiftCalendarComposer);
   bot.use(freeTimeRichComposer);
   bot.use(savedRichComposer);
-  bot.use(savedComposer);
   bot.use(notesRichComposer);
   bot.use(notesBulkComposer);
   bot.use(notesComposer);

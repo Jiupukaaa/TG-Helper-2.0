@@ -1,0 +1,71 @@
+import type { InputRichMessage } from "grammy/types";
+import {
+  createSavedGif,
+  createSavedLink,
+  createSavedPhoto,
+  detectSavedLink,
+  getSavedCommentSession,
+  listSavedItems,
+} from "@/services/savedService";
+
+async function sendSavedReceipt(ctx: any, text: string, savedId: number): Promise<void> {
+  const card: InputRichMessage = { blocks: [
+    { type: "heading", size: 2, text: "🔖 Сохранёнка добавлена" },
+    { type: "paragraph", text },
+    { type: "buttons", align: "center", buttons: [
+      { text: "Открыть запись", callback_data: "saved:rich:view:" + savedId },
+      { text: "К сохранёнкам", callback_data: "menu:saved" },
+    ] },
+  ] };
+  await ctx.api.sendRichMessage(ctx.chat.id, card);
+}
+
+export async function handleSavedTextInput(ctx: any, userId: number): Promise<boolean> {
+  const text = ctx.message?.text as string | undefined;
+  if (!text || text.startsWith("/")) return false;
+  if (await getSavedCommentSession(userId)) {
+    await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
+    return true;
+  }
+  const url = detectSavedLink(text);
+  if (!url) return false;
+  const saved = await createSavedLink(userId, url);
+  const items = await listSavedItems(userId);
+  const number = items.findIndex((item) => item.id === saved.id) + 1;
+  await sendSavedReceipt(ctx, "Ссылка сохранена под номером #" + number + ".", saved.id);
+  return true;
+}
+
+export async function handleSavedPhotoInput(ctx: any, userId: number): Promise<boolean> {
+  const photo = ctx.message?.photo;
+  if (!photo?.length) return false;
+  if (await getSavedCommentSession(userId)) {
+    await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
+    return true;
+  }
+  const saved = await createSavedPhoto(userId, photo[photo.length - 1]!.file_id);
+  const items = await listSavedItems(userId);
+  const number = items.findIndex((item) => item.id === saved.id) + 1;
+  await sendSavedReceipt(ctx, "Фото сохранено под номером #" + number + ".", saved.id);
+  return true;
+}
+
+export async function handleSavedGifInput(ctx: any, userId: number): Promise<boolean> {
+  const animation = ctx.message?.animation;
+  if (!animation?.file_id) return false;
+  if (await getSavedCommentSession(userId)) {
+    await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
+    return true;
+  }
+  const saved = await createSavedGif(userId, animation.file_id);
+  const items = await listSavedItems(userId);
+  const number = items.findIndex((item) => item.id === saved.id) + 1;
+  await sendSavedReceipt(ctx, "GIF сохранён под номером #" + number + ".", saved.id);
+  return true;
+}
+
+export async function handleSavedVoiceInput(ctx: any, userId: number): Promise<boolean> {
+  if (!await getSavedCommentSession(userId)) return false;
+  await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
+  return true;
+}
