@@ -3,6 +3,7 @@ name: Cloudflare Worker checks
 on:
   push:
     branches:
+      - main
       - feat/cloudflare
   pull_request:
     branches:
