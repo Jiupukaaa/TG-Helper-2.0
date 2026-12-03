@@ -1,4 +1,4 @@
-import { Composer, InlineKeyboard } from "grammy";
+import { Composer } from "grammy";
 import type { InputRichBlock, InputRichMessage } from "grammy/types";
 import { DateTime } from "luxon";
 import { getOrCreateUser } from "@/bot/session";
@@ -181,53 +181,13 @@ shiftCalendarComposer.callbackQuery(/^shift:calendar:rich:copy:(\d{4}-\d{2}-\d{2
   else await ctx.reply("В этом месяце смен нет.");
 });
 
-// Legacy inline-calendar callbacks remain available for older messages.
-async function renderLegacyCalendar(ctx: any, userId: number, monthIso?: string, edit = true) {
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
-  const month = DateTime.fromISO(
-    monthIso ?? DateTime.now().setZone(user.timezone).toFormat("yyyy-MM-01"),
-    { zone: user.timezone },
-  ).startOf("month");
-  const shifts = await listShiftsInRange(
-    userId,
-    month.toUTC().toJSDate(),
-    month.plus({ months: 1 }).toUTC().toJSDate(),
-  );
-  const byDay = new Map<number, number>();
-  for (const shift of shifts) {
-    const day = DateTime.fromJSDate(shift.startAt, { zone: "utc" }).setZone(user.timezone).day;
-    byDay.set(day, (byDay.get(day) ?? 0) + 1);
-  }
-  const keyboard = new InlineKeyboard();
-  keyboard.text("‹", `shift:calendar:month:${month.minus({ months: 1 }).toFormat("yyyy-MM-01")}`)
-    .text(month.toFormat("LLLL yyyy"), "shift:calendar:noop")
-    .text("›", `shift:calendar:month:${month.plus({ months: 1 }).toFormat("yyyy-MM-01")}`).row();
-  DAYS.forEach((day) => keyboard.text(day, "shift:calendar:noop"));
-  keyboard.row();
-  for (let i = 1; i < month.startOf("month").weekday; i++) keyboard.text(" ", "shift:calendar:noop");
-  for (let day = 1; day <= (month.daysInMonth ?? 0); day++) {
-    const count = byDay.get(day) ?? 0;
-    keyboard.text(count ? `🟢${day}` : String(day), "shift:calendar:noop");
-    if (month.set({ day }).weekday === 7) keyboard.row();
-  }
-  if (month.endOf("month").weekday !== 7) keyboard.row();
-  const upcoming = formatUpcomingShifts(shifts, user.timezone);
-  const text = `📅 Календарь смен\n\n🟢 — есть смена\n\n${upcoming ? `Ближайшие в этом месяце:\n${upcoming}` : "В этом месяце смен нет."}`;
-  keyboard.row().text("📋 Мои смены", "shift:list").text("🏠 Главная", "menu:main");
-  if (edit) await ctx.editMessageText(text, { reply_markup: keyboard });
-  else await ctx.reply(text, { reply_markup: keyboard });
-}
-
 shiftCalendarComposer.callbackQuery("shift:calendar", async (ctx) => {
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
-  await renderLegacyCalendar(ctx, user.id);
-});
-shiftCalendarComposer.callbackQuery("shift:calendar:noop", async (ctx) => {
-  await ctx.answerCallbackQuery();
-});
-shiftCalendarComposer.callbackQuery(/^shift:calendar:month:(\d{4}-\d{2}-\d{2})$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
-  await renderLegacyCalendar(ctx, user.id, ctx.match[1]);
+  try {
+    await editRichCalendar(ctx, user.id, DateTime.now().setZone(user.timezone).toFormat("yyyy-MM-01"));
+  } catch (error) {
+    console.error("Could not open Rich shift calendar:", error instanceof Error ? error.message : String(error));
+    await ctx.reply("Не удалось открыть календарь. Попробуйте /calendar ещё раз.");
+  }
 });
