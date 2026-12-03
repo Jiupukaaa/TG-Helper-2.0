@@ -14,7 +14,6 @@ import { shiftsComposer, handleShiftTextInput } from "./shifts";
 import { shiftsRichComposer, handleShiftRichTextInput } from "./shiftsRich";
 import { shiftCalendarComposer } from "./shiftCalendar";
 import { freeTimeRichComposer } from "./freeTimeRich";
-import { todayComposer } from "./today";
 import { todayRichComposer } from "./todayRich";
 import { savedRichComposer, handleSavedRichTextInput } from "./savedRich";
 import { savedComposer, handleSavedTextInput, handleSavedPhotoInput, handleSavedGifInput, handleSavedVoiceInput } from "./saved";
@@ -38,7 +37,6 @@ ${timezone === DEFAULT_TIMEZONE ? "Сначала укажите часовой 
   bot.callbackQuery("menu:main", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from.id)); await ctx.answerCallbackQuery(); await ctx.reply(mainMenuText(user.timezone), { reply_markup: mainMenuKeyboard }); });
   bot.callbackQuery(/^notes:voice_replace:(\d+)$/, async (ctx) => { await ctx.answerCallbackQuery(); const noteId = Number(ctx.match[1]); const user = await getOrCreateUser(BigInt(ctx.from.id)); const note = await getOwnedNote(user.id, noteId); if (!note?.voiceFileId) { await ctx.editMessageText("Голосовая заметка не найдена."); return; } await setSessionStep(user.id, SessionStep.NOTE_VOICE_REPLACE_AWAITING, { noteId }); await ctx.editMessageText("🎙️ Отправьте новое голосовое сообщение. Оно заменит текущее голосовое в этой заметке.", { reply_markup: cancelKeyboard }); });
   bot.use(todayRichComposer);
-  bot.use(todayComposer);
   bot.use(shiftCalendarComposer);
   bot.use(freeTimeRichComposer);
   bot.use(savedRichComposer);
