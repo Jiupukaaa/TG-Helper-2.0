@@ -6,12 +6,11 @@ import { listUpcomingShifts } from "@/services/shiftsService";
 import { listReminders } from "@/services/remindersService";
 import { listNotes } from "@/services/notesService";
 import { listSavedItems } from "@/services/savedService";
-import { env } from "@/lib/env";
 
 export const todayRichComposer = new Composer();
 
 function available(ctx: any): boolean {
-  return env.TODAY_RICH_ENABLED && (ctx.chat?.type ?? ctx.callbackQuery?.message?.chat?.type) === "private";
+  return (ctx.chat?.type ?? ctx.callbackQuery?.message?.chat?.type) === "private";
 }
 
 function buttons(items: Array<{ text: string; data: string }>): InputRichBlock {
