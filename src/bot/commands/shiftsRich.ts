@@ -176,14 +176,12 @@ shiftsRichComposer.command("shifts", async (ctx, next) => {
   await showMenu(ctx, ctx.chat.id);
 });
 shiftsRichComposer.hears("📅 График", async (ctx, next) => {
-  if (!env.SHIFTS_RICH_ENABLED) return next();
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
   await showMenu(ctx, ctx.chat.id);
 });
 shiftsRichComposer.callbackQuery("menu:shifts", async (ctx, next) => {
-  if (!env.SHIFTS_RICH_ENABLED) return next();
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
@@ -239,7 +237,6 @@ shiftsRichComposer.callbackQuery("shift:rich:manual:done", async (ctx) => {
   await updateDraft(ctx, user.id, SessionStep.SHIFT_MANUAL_AWAITING_TIME, current.draft, "Введите время начала смены в формате HH:mm, например 14:00.");
 });
 shiftsRichComposer.callbackQuery("shift:rich:cycle:start", async (ctx) => {
-  if (!env.SHIFTS_RICH_ENABLED) { await ctx.answerCallbackQuery({ text: "Rich-интерфейс графика пока выключен.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from!.id)), session = await getSession(user.id);
   if (session && session.step !== SessionStep.IDLE) { await ctx.reply("Сначала завершите или отмените текущий сценарий."); return; }
@@ -264,7 +261,6 @@ shiftsRichComposer.callbackQuery("shift:rich:cycle:custom", async (ctx) => {
   await updateDraft(ctx, user.id, SessionStep.SHIFT_CYCLE_AWAITING_WORK_DAYS, current.draft, "Сколько рабочих дней подряд? Введите целое число от 1 до 31.");
 });
 shiftsRichComposer.callbackQuery("shift:list", async (ctx, next) => {
-  if (!env.SHIFTS_RICH_ENABLED) return next();
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   await ctx.api.editMessageText(ctx.callbackQuery.message!.chat.id, ctx.callbackQuery.message!.message_id, listCard(await listUpcomingShifts(user.id), user.timezone, 0));
