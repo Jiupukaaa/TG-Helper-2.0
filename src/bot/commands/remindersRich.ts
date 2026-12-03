@@ -9,7 +9,6 @@ import {
 } from "@/services/remindersService";
 import { VOICE_NOTE_TEXT } from "@/services/notesService";
 import { DEFAULT_TIMEZONE, parseLocalDateTime, formatLocalDateTime } from "@/lib/time";
-import { env } from "@/lib/env";
 
 export const remindersRichComposer = new Composer();
 const PAGE_SIZE = 8;
@@ -23,7 +22,7 @@ type RichDraft = {
 };
 
 function available(ctx: any): boolean {
-  return env.REMINDERS_RICH_ENABLED && (ctx.chat?.type ?? ctx.callbackQuery?.message?.chat?.type) === "private";
+  return (ctx.chat?.type ?? ctx.callbackQuery?.message?.chat?.type) === "private";
 }
 function buttons(items: Array<{text:string; data:string; style?:"success"|"danger"}>): InputRichBlock {
   return { type:"buttons", align:"center", buttons:items.map(x=>({text:x.text, callback_data:x.data, ...(x.style?{style:x.style}:{})})) };
