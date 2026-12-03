@@ -1,6 +1,7 @@
 import { Composer } from "grammy";
 import type { InputRichBlock, InputRichMessage } from "grammy/types";
-import { getOrCreateUser } from "@/bot/session";
+import { getOrCreateUser, getSession, setSessionStep, clearSession } from "@/bot/session";
+import { SessionStep } from "@/db/types";
 import {
   beginSavedComment,
   cancelSavedComment,
@@ -21,9 +22,215 @@ import {
   type SavedSortSession,
 } from "@/services/savedSortService";
 import type { SavedItem } from "@/db/types";
-import { env } from "@/lib/env";
 
 export const savedRichComposer = new Composer();
+
+type SavedFilter = "ALL" | "LINK" | "PHOTO" | "GIF";
+const SAVED_PAGE_SIZE = 6;
+
+function savedButtons(items: Array<{ text: string; data: string; style?: "success" | "danger" }>): InputRichBlock {
+  return { type: "buttons", align: "center", buttons: items.map((item) => ({
+    text: item.text, callback_data: item.data, ...(item.style ? { style: item.style } : {}),
+  })) };
+}
+
+function savedMenuCard(total: number, pending: number): InputRichMessage {
+  return { blocks: [
+    { type: "heading", size: 2, text: "🔖 Сохранёнки" },
+    { type: "paragraph", text: "Всего записей: " + total + "\\nОжидают сортировки: " + pending },
+    savedButtons([{ text: "📚 Все сохранёнки", data: "saved:rich:list:ALL:0" }]),
+    savedButtons([{ text: "🔄 Начать сортировку", data: "saved:sort:rich:start", style: "success" }]),
+    savedButtons([{ text: "➕ Как добавить", data: "saved:rich:add_help" }]),
+    savedButtons([{ text: "🏠 Главное меню", data: "menu:main" }]),
+  ] };
+}
+
+function savedListCard(all: SavedItem[], filter: SavedFilter, page: number): InputRichMessage {
+  const filtered = filter === "ALL" ? all : all.filter((item) => item.type === filter);
+  const pages = Math.max(1, Math.ceil(filtered.length / SAVED_PAGE_SIZE));
+  const current = Math.max(0, Math.min(page, pages - 1));
+  const visible = filtered.slice(current * SAVED_PAGE_SIZE, (current + 1) * SAVED_PAGE_SIZE);
+  const counts = "Всего: " + all.length + " · 🔗 " + all.filter((x) => x.type === "LINK").length +
+    " · 🖼️ " + all.filter((x) => x.type === "PHOTO").length + " · 🎞️ " + all.filter((x) => x.type === "GIF").length;
+  const blocks: InputRichBlock[] = [
+    { type: "heading", size: 2, text: "📚 Сохранёнки" },
+    { type: "paragraph", text: counts + "\\nФильтр: " + (filter === "ALL" ? "Все" : filter === "LINK" ? "Ссылки" : filter === "PHOTO" ? "Фото" : "GIF") },
+    savedButtons([
+      { text: filter === "ALL" ? "✓ Все" : "Все", data: "saved:rich:list:ALL:0" },
+      { text: filter === "LINK" ? "✓ Ссылки" : "🔗 Ссылки", data: "saved:rich:list:LINK:0" },
+    ]),
+    savedButtons([
+      { text: filter === "PHOTO" ? "✓ Фото" : "🖼️ Фото", data: "saved:rich:list:PHOTO:0" },
+      { text: filter === "GIF" ? "✓ GIF" : "🎞️ GIF", data: "saved:rich:list:GIF:0" },
+    ]),
+  ];
+  if (!visible.length) blocks.push({ type: "paragraph", text: "В этой категории пока ничего нет." });
+  for (const item of visible) {
+    const number = all.findIndex((entry) => entry.id === item.id) + 1;
+    const label = item.type === "LINK" ? "🔗 Ссылка" : item.type === "PHOTO" ? "🖼️ Фото" : "🎞️ GIF";
+    blocks.push({ type: "paragraph", text: "#" + number + " " + label + (item.comment ? "\\n💬 " + item.comment : "") });
+    blocks.push(savedButtons([{ text: "Открыть #" + number, data: "saved:rich:view:" + item.id }]));
+  }
+  if (pages > 1) blocks.push(savedButtons([
+    ...(current > 0 ? [{ text: "◀️", data: "saved:rich:list:" + filter + ":" + (current - 1) }] : []),
+    { text: (current + 1) + "/" + pages, data: "saved:rich:noop" },
+    ...(current < pages - 1 ? [{ text: "▶️", data: "saved:rich:list:" + filter + ":" + (current + 1) }] : []),
+  ]));
+  blocks.push(savedButtons([{ text: "🔄 Сортировка", data: "saved:sort:rich:start" }, { text: "🗑 Удалить несколько", data: "saved:rich:bulk" }]));
+  blocks.push(savedButtons([{ text: "⬅️ К сохранёнкам", data: "menu:saved" }, { text: "🏠 Главное меню", data: "menu:main" }]));
+  return { blocks };
+}
+
+function savedDetailCard(item: SavedItem, number: number): InputRichMessage {
+  const blocks: InputRichBlock[] = [
+    { type: "heading", size: 2, text: "🔖 Сохранёнка #" + number },
+    { type: "paragraph", text: item.type === "LINK" ? "Тип: ссылка" : item.type === "PHOTO" ? "Тип: фото" : "Тип: GIF" },
+  ];
+  if (item.type === "LINK") blocks.push({ type: "paragraph", text: item.url ? [{ type: "url", text: item.url, url: item.url }] : "Ссылка отсутствует." });
+  else if (item.type === "PHOTO" && item.fileId) blocks.push({ type: "photo", photo: { type: "photo", media: item.fileId } });
+  else if (item.type === "GIF" && item.fileId) blocks.push({ type: "animation", animation: { type: "animation", media: item.fileId } });
+  else blocks.push({ type: "paragraph", text: "Файл недоступен." });
+  blocks.push({ type: "paragraph", text: item.comment ? "💬 Комментарий: " + item.comment : "💬 Комментария пока нет." });
+  const actions = [{ text: "💬 " + (item.comment ? "Изменить комментарий" : "Добавить комментарий"), data: "saved:rich:comment:" + item.id }];
+  if (item.fileId) actions.push({ text: item.type === "PHOTO" ? "📤 Отправить фото" : "📤 Отправить GIF", data: "saved:rich:send:" + item.id });
+  blocks.push(savedButtons(actions));
+  blocks.push(savedButtons([{ text: "🗑 Удалить", data: "saved:rich:delete:" + item.id, style: "danger" }]));
+  blocks.push(savedButtons([{ text: "⬅️ К списку", data: "saved:rich:list:ALL:0" }, { text: "🔖 К сохранёнкам", data: "menu:saved" }]));
+  return { blocks };
+}
+
+async function editSavedCard(ctx: any, card: InputRichMessage): Promise<void> {
+  const message = ctx.callbackQuery?.message;
+  if (message) await ctx.api.editMessageText(message.chat.id, message.message_id, card);
+  else await ctx.api.sendRichMessage(ctx.chat.id, card);
+}
+
+async function showSavedMenu(ctx: any, edit: boolean): Promise<void> {
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const [items, pending] = await Promise.all([listSavedItems(user.id), countUnsortedSavedItems(user.id)]);
+  const card = savedMenuCard(items.length, pending);
+  if (edit && ctx.callbackQuery?.message) await editSavedCard(ctx, card);
+  else await ctx.api.sendRichMessage(ctx.chat.id, card);
+}
+
+savedRichComposer.command("saved", async (ctx) => { await showSavedMenu(ctx, false); });
+savedRichComposer.hears("🔖 Сохранёнки", async (ctx) => { await showSavedMenu(ctx, false); });
+savedRichComposer.callbackQuery("menu:saved", async (ctx) => { await ctx.answerCallbackQuery(); await showSavedMenu(ctx, true); });
+savedRichComposer.callbackQuery("saved:rich:noop", async (ctx) => { await ctx.answerCallbackQuery(); });
+savedRichComposer.callbackQuery("saved:rich:add_help", async (ctx) => {
+  await ctx.answerCallbackQuery();
+  await editSavedCard(ctx, { blocks: [
+    { type: "heading", size: 2, text: "➕ Добавление сохранёнок" },
+    { type: "paragraph", text: "Просто отправьте боту ссылку YouTube, TikTok или Twitch, фотографию либо GIF. Бот сохранит материал автоматически." },
+    savedButtons([{ text: "⬅️ К сохранёнкам", data: "menu:saved" }]),
+  ] });
+});
+savedRichComposer.callbackQuery(/^saved:rich:list:(ALL|LINK|PHOTO|GIF):(\\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const items = await listSavedItems(user.id);
+  await editSavedCard(ctx, savedListCard(items, ctx.match[1] as SavedFilter, Number(ctx.match[2])));
+});
+savedRichComposer.callbackQuery(/^saved:rich:view:(\\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const id = Number(ctx.match[1]);
+  const item = await getOwnedSavedItem(user.id, id);
+  if (!item) { await ctx.reply("Сохранёнка не найдена или уже удалена."); return; }
+  const all = await listSavedItems(user.id);
+  await editSavedCard(ctx, savedDetailCard(item, all.findIndex((x) => x.id === id) + 1));
+});
+savedRichComposer.callbackQuery(/^saved:rich:send:(\\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const item = await getOwnedSavedItem(user.id, Number(ctx.match[1]));
+  if (!item?.fileId) { await ctx.reply("Файл сохранёнки не найден."); return; }
+  if (item.type === "PHOTO") await ctx.api.sendPhoto(ctx.chat.id, item.fileId);
+  else if (item.type === "GIF") await ctx.api.sendAnimation(ctx.chat.id, item.fileId);
+});
+savedRichComposer.callbackQuery(/^saved:rich:delete:(\\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const id = Number(ctx.match[1]);
+  await editSavedCard(ctx, { blocks: [
+    { type: "heading", size: 2, text: "🗑 Удалить сохранёнку?" },
+    { type: "paragraph", text: "Это действие нельзя отменить." },
+    savedButtons([{ text: "Да, удалить", data: "saved:rich:delete_confirm:" + id, style: "danger" }, { text: "Отмена", data: "saved:rich:view:" + id }]),
+  ] });
+});
+savedRichComposer.callbackQuery(/^saved:rich:delete_confirm:(\\d+)$/, async (ctx) => {
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  await ctx.answerCallbackQuery();
+  const deleted = await deleteSavedItem(user.id, Number(ctx.match[1]));
+  const items = await listSavedItems(user.id);
+  await editSavedCard(ctx, savedListCard(items, "ALL", 0));
+  if (!deleted) await ctx.reply("Запись уже была удалена.");
+});
+savedRichComposer.callbackQuery(/^saved:rich:comment:(\\d+)$/, async (ctx) => {
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const id = Number(ctx.match[1]);
+  if (!await beginSavedComment(user.id, id, "ADD")) {
+    await ctx.answerCallbackQuery({ text: "Сохранёнка не найдена.", show_alert: true });
+    return;
+  }
+  await ctx.answerCallbackQuery();
+  await ctx.reply("💬 Напишите комментарий к сохранёнке. Для отмены нажмите кнопку ниже.", {
+    reply_markup: { inline_keyboard: [[{ text: "❌ Отмена", callback_data: "saved:rich:comment_cancel" }]] },
+  });
+});
+savedRichComposer.callbackQuery("saved:rich:comment_cancel", async (ctx) => {
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  await cancelSavedComment(user.id);
+  await ctx.answerCallbackQuery({ text: "Добавление комментария отменено." });
+  await showSavedMenu(ctx, false);
+});
+savedRichComposer.callbackQuery("saved:rich:bulk", async (ctx) => {
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const items = await listSavedItems(user.id);
+  if (!items.length) { await ctx.answerCallbackQuery({ text: "Список пуст." }); return; }
+  await setSessionStep(user.id, SessionStep.IDLE, { ids: [] });
+  await ctx.answerCallbackQuery();
+  await renderSavedBulk(ctx, user.id, []);
+});
+async function renderSavedBulk(ctx: any, userId: number, selected: number[]): Promise<void> {
+  const items = await listSavedItems(userId);
+  const blocks: InputRichBlock[] = [
+    { type: "heading", size: 2, text: "🗑 Массовое удаление" },
+    { type: "paragraph", text: "Выбрано: " + selected.length + ". Отметьте записи для удаления." },
+  ];
+  for (const [index, item] of items.entries()) {
+    const label = item.type === "LINK" ? "🔗 Ссылка" : item.type === "PHOTO" ? "🖼️ Фото" : "🎞️ GIF";
+    blocks.push(savedButtons([{ text: (selected.includes(item.id) ? "☑️ " : "☐ ") + "#" + (index + 1) + " " + label, data: "saved:rich:bulk_toggle:" + item.id }]));
+  }
+  blocks.push(savedButtons([{ text: "🗑 Удалить выбранные (" + selected.length + ")", data: "saved:rich:bulk_confirm", style: "danger" }]));
+  blocks.push(savedButtons([{ text: "❌ Отмена", data: "menu:saved" }]));
+  await editSavedCard(ctx, { blocks });
+}
+savedRichComposer.callbackQuery(/^saved:rich:bulk_toggle:(\\d+)$/, async (ctx) => {
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const id = Number(ctx.match[1]);
+  const session = await getSession(user.id);
+  const draft = (session?.draft as { ids?: number[] } | null) ?? {};
+  const ids = new Set(draft.ids ?? []);
+  ids.has(id) ? ids.delete(id) : ids.add(id);
+  const selected = Array.from(ids);
+  await setSessionStep(user.id, SessionStep.IDLE, { ids: selected });
+  await ctx.answerCallbackQuery();
+  await renderSavedBulk(ctx, user.id, selected);
+});
+savedRichComposer.callbackQuery("saved:rich:bulk_confirm", async (ctx) => {
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const session = await getSession(user.id);
+  const ids = (session?.draft as { ids?: number[] } | null)?.ids ?? [];
+  if (!ids.length) { await ctx.answerCallbackQuery({ text: "Ничего не выбрано.", show_alert: true }); return; }
+  await ctx.answerCallbackQuery();
+  let deleted = 0;
+  for (const id of ids) if (await deleteSavedItem(user.id, id)) deleted++;
+  await clearSession(user.id);
+  const items = await listSavedItems(user.id);
+  await editSavedCard(ctx, savedListCard(items, "ALL", 0));
+  await ctx.reply("🗑 Удалено сохранёнок: " + deleted + ".");
+}
+);
 
 function cardButtons(itemId: number, awaitingComment: boolean) {
   if (awaitingComment) {
@@ -267,10 +474,6 @@ async function getMatchingSession(ctx: any, userId: number, itemId?: number): Pr
 }
 
 savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
-  if (!env.SAVED_RICH_ENABLED) {
-    await ctx.answerCallbackQuery({ text: "Rich-сортировка пока не включена.", show_alert: true });
-    return;
-  }
   await ctx.answerCallbackQuery();
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const message = ctx.callbackQuery.message;
@@ -515,6 +718,17 @@ savedRichComposer.callbackQuery("saved:sort:rich:stop", async (ctx) => {
 });
 
 export async function handleSavedRichTextInput(ctx: any, userId: number): Promise<boolean> {
+  const pendingComment = await getSavedCommentSession(userId);
+  if (pendingComment?.mode === "ADD") {
+    const comment = ctx.message?.text as string | undefined;
+    if (!comment || comment.startsWith("/")) return false;
+    if (!comment.trim()) { await ctx.reply("Комментарий не может быть пустым."); return true; }
+    if (comment.length > 1000) { await ctx.reply("Комментарий слишком длинный. Максимум — 1000 символов."); return true; }
+    const result = await savePendingSavedComment(userId, comment.trim());
+    if (!result?.saved) await ctx.reply("Не удалось сохранить комментарий: запись больше недоступна.");
+    else await ctx.reply("✅ Комментарий сохранён.");
+    return true;
+  }
   const session = await getSavedSortSession(userId);
   if (!session) return false;
   if (session.status === "PROCESSING") {
