@@ -88,29 +88,14 @@ async function buildCalendar(userId: number, timezone: string, monthIso?: string
   blocks.push({ type: "table", cells: calendarRows });
 
   const upcoming = formatUpcomingShifts(shifts, timezone);
-  blocks.push({
-    type: "paragraph",
-    text: upcoming ? `Ближайшие в этом месяце:\n${upcoming}` : "В этом месяце смен нет.",
-  });
   if (upcoming) {
-    // Telegram's native copy_text button is limited to 256 characters.
-    // For longer lists, send only the list as a separate plain-text message.
-    if (Array.from(upcoming).length <= 256) {
-      blocks.push({
-        type: "buttons",
-        buttons: [{
-          text: "📋 Скопировать ближайшие смены",
-          copy_text: { text: upcoming },
-        }],
-        align: "center",
-      });
-    } else {
-      blocks.push(richButtons([{
-        text: "📋 Получить текст ближайших смен",
-        data: `shift:calendar:rich:copy:${month.toFormat("yyyy-MM-01")}`,
-      }]));
-    }
+    blocks.push({ type: "paragraph", text: "Ближайшие смены в этом месяце:" });
+    // Telegram renders a native preformatted block with its built-in copy action.
+    blocks.push({ type: "pre", text: upcoming });
+  } else {
+    blocks.push({ type: "paragraph", text: "В этом месяце смен нет." });
   }
+
   blocks.push(richButtons([
     { text: "📋 Мои смены", data: "shift:list" },
     { text: "🏠 Главная", data: "menu:main" },
@@ -181,28 +166,6 @@ shiftCalendarComposer.callbackQuery(/^shift:calendar:rich:month:(\d{4}-\d{2}-\d{
     console.error("Could not edit Rich shift calendar:", error instanceof Error ? error.message : String(error));
     await showCalendarError(ctx, "Не удалось обновить календарь. Попробуйте открыть раздел ещё раз.");
   }
-});
-
-shiftCalendarComposer.callbackQuery(/^shift:calendar:rich:copy:(\d{4}-\d{2}-\d{2})$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
-  const user = await getOrCreateUser(BigInt(ctx.from.id));
-  const month = DateTime.fromISO(ctx.match[1]!, { zone: user.timezone }).startOf("month");
-  if (!month.isValid) {
-    await ctx.reply("Не удалось подготовить список смен. Откройте календарь ещё раз.");
-    return;
-  }
-  const monthEnd = month.plus({ months: 1 });
-  const shifts = (await listShiftsInRange(
-    user.id,
-    month.toUTC().toJSDate(),
-    monthEnd.toUTC().toJSDate(),
-  )).filter((shift) => {
-    const localStart = DateTime.fromJSDate(shift.startAt, { zone: "utc" }).setZone(user.timezone);
-    return localStart >= month && localStart < monthEnd;
-  });
-  const upcoming = formatUpcomingShifts(shifts, user.timezone);
-  if (upcoming) await ctx.reply(upcoming);
-  else await ctx.reply("В этом месяце смен нет.");
 });
 
 shiftCalendarComposer.callbackQuery("shift:calendar", async (ctx) => {
