@@ -10,7 +10,7 @@ export async function trackPendingInputMessage(
   messageId: number,
 ): Promise<void> {
   const session = await getSession(userId);
-  if (!session || session.step === "IDLE") return;
+  if (!session) return;
 
   const draft = (session.draft ?? {}) as Record<string, unknown>;
   const boundChatId = typeof draft.inputChatId === "number"
