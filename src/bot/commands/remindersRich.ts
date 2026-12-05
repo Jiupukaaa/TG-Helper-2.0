@@ -263,9 +263,14 @@ remindersRichComposer.callbackQuery(/^reminders:rich:voice:(\d+)$/,async ctx=>{
   await ctx.api.sendVoice(ctx.callbackQuery.message!.chat.id,r.voiceFileId);
 });
 remindersRichComposer.callbackQuery("reminders:rich:cancel",async ctx=>{
-  await ctx.answerCallbackQuery();const user=await getOrCreateUser(BigInt(ctx.from.id));
+  const user=await getOrCreateUser(BigInt(ctx.from.id));
   const active=await getSession(user.id); const activeDraft=(active?.draft as RichDraft|null)??{};
-  if(activeDraft.richChatId!==undefined) await deletePendingInputMessages(ctx.api,user.id,activeDraft.richChatId);
+  const message=ctx.callbackQuery.message;
+  if(!active || !message || activeDraft.richChatId!==message.chat.id || activeDraft.richMessageId!==message.message_id || (active.step!==SessionStep.REMINDER_AWAITING_TEXT && active.step!==SessionStep.REMINDER_AWAITING_DATETIME)){
+    await ctx.answerCallbackQuery({text:"Этот сценарий уже неактуален.",show_alert:true});return;
+  }
+  await ctx.answerCallbackQuery();
+  await deletePendingInputMessages(ctx.api,user.id,message.chat.id);
   await clearSession(user.id);
   const u=await getOrCreateUser(BigInt(ctx.from.id));
   await editCard(ctx,listCard(await listReminders(user.id),0,u.timezone));
