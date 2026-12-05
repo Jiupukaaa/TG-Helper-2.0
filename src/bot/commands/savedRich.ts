@@ -12,7 +12,9 @@ import {
   getSavedCommentSession,
   listSavedItems,
   savePendingSavedComment,
+  trackSavedCommentInputMessage,
 } from "@/services/savedService";
+import { deleteInputMessagesSafely } from "@/bot/inputMessages";
 import {
   advanceSavedSortSession,
   createSavedSortSession,
@@ -181,6 +183,8 @@ savedRichComposer.callbackQuery(/^saved:rich:comment:(\d+)$/, async (ctx) => {
 });
 savedRichComposer.callbackQuery("saved:rich:comment_cancel", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const pending = await getSavedCommentSession(user.id);
+  if (pending?.pendingInputMessageIds.length && ctx.callbackQuery.message) await deleteInputMessagesSafely(ctx.api, ctx.callbackQuery.message.chat.id, pending.pendingInputMessageIds);
   await cancelSavedComment(user.id);
   await ctx.answerCallbackQuery({ text: "Добавление комментария отменено." });
   await showSavedMenu(ctx, false);
@@ -193,6 +197,7 @@ savedRichComposer.callbackQuery(/^saved:input:comment_skip:(\d+)$/, async (ctx) 
     await ctx.answerCallbackQuery({ text: "Этот запрос уже завершён.", show_alert: true });
     return;
   }
+  if (pending.pendingInputMessageIds.length && ctx.callbackQuery.message) await deleteInputMessagesSafely(ctx.api, ctx.callbackQuery.message.chat.id, pending.pendingInputMessageIds);
   await cancelSavedComment(user.id);
   await ctx.answerCallbackQuery({ text: "Сохранено без комментария." });
   await editSavedCard(ctx, { blocks: [
@@ -696,6 +701,8 @@ savedRichComposer.callbackQuery("saved:sort:rich:comment_cancel", async (ctx) =>
     await ctx.answerCallbackQuery({ text: "Действие уже изменилось.", show_alert: true });
     return;
   }
+  const pendingComment = await getSavedCommentSession(user.id);
+  if (pendingComment?.pendingInputMessageIds.length) await deleteInputMessagesSafely(ctx.api, session.chatId, pendingComment.pendingInputMessageIds);
   await cancelSavedComment(user.id);
   const changed = await transitionSavedSortSession(
     user.id, session.chatId, session.messageId, session.currentItemId, "PROCESSING", "ACTIVE",
@@ -731,6 +738,8 @@ savedRichComposer.callbackQuery("saved:sort:rich:stop", async (ctx) => {
     await ctx.answerCallbackQuery({ text: "Сейчас обрабатывается другое действие. Нажмите «Стоп» ещё раз через секунду.", show_alert: true });
     return;
   }
+  const pendingComment = await getSavedCommentSession(user.id);
+  if (pendingComment?.pendingInputMessageIds.length) await deleteInputMessagesSafely(ctx.api, session.chatId, pendingComment.pendingInputMessageIds);
   await cancelSavedComment(user.id);
   const finished = await finishSavedSortSession(user.id, session.chatId, session.messageId);
   if (!finished) {
@@ -750,8 +759,18 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
   if (pendingComment?.mode === "ADD") {
     const comment = ctx.message?.text as string | undefined;
     if (!comment || comment.startsWith("/")) return false;
-    if (!comment.trim()) { await ctx.reply("Комментарий не может быть пустым."); return true; }
-    if (comment.length > 1000) { await ctx.reply("Комментарий слишком длинный. Максимум — 1000 символов."); return true; }
+    if (!comment.trim()) {
+      await trackSavedCommentInputMessage(userId, ctx.message.chat.id, ctx.message.message_id);
+      if (pendingComment.chatId !== null && pendingComment.messageId !== null) await ctx.api.editMessageText(pendingComment.chatId, pendingComment.messageId, { blocks: [{ type: "heading", size: 2, text: "⚠️ Пустой комментарий" }, { type: "paragraph", text: "Комментарий не может быть пустым. Отправьте текст ещё раз." }] });
+      else await ctx.reply("Комментарий не может быть пустым.");
+      return true;
+    }
+    if (comment.length > 1000) {
+      await trackSavedCommentInputMessage(userId, ctx.message.chat.id, ctx.message.message_id);
+      if (pendingComment.chatId !== null && pendingComment.messageId !== null) await ctx.api.editMessageText(pendingComment.chatId, pendingComment.messageId, { blocks: [{ type: "heading", size: 2, text: "⚠️ Слишком длинный комментарий" }, { type: "paragraph", text: "Максимум — 1000 символов. Отправьте сокращённый текст." }] });
+      else await ctx.reply("Комментарий слишком длинный. Максимум — 1000 символов.");
+      return true;
+    }
     const result = await savePendingSavedComment(userId, comment.trim());
     if (!result?.saved) {
       await ctx.reply("Не удалось сохранить комментарий: запись больше недоступна.");
@@ -765,8 +784,10 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
           savedDetailCard(item, allItems.findIndex((entry) => entry.id === item.id) + 1),
         );
       }
+      await deleteInputMessagesSafely(ctx.api, ctx.chat.id, [...pendingComment.pendingInputMessageIds, ctx.message.message_id]);
     } else {
       await ctx.reply("✅ Комментарий сохранён.");
+      await deleteInputMessagesSafely(ctx.api, ctx.chat.id, [...pendingComment.pendingInputMessageIds, ctx.message.message_id]);
     }
     return true;
   }
@@ -785,11 +806,13 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
     return true;
   }
   if (!text.trim()) {
-    await ctx.reply("Комментарий не может быть пустым. Введите текст или отмените действие в карточке.");
+    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+    await refreshSessionCard(ctx.api, session, "⚠️ Комментарий не может быть пустым. Введите текст или отмените действие в карточке.");
     return true;
   }
   if (text.length > 1000) {
-    await ctx.reply("Комментарий слишком длинный. Максимум — 1000 символов.");
+    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+    await refreshSessionCard(ctx.api, session, "⚠️ Комментарий слишком длинный. Максимум — 1000 символов.");
     return true;
   }
 
@@ -827,5 +850,6 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
   }
 
   await advanceCard(ctx.api, { ...session, status: "PROCESSING" }, "PROCESSING", "✅ Комментарий сохранён. Запись добавлена в понравившиеся.");
+  await deleteInputMessagesSafely(ctx.api, ctx.chat.id, [...pending.pendingInputMessageIds, ctx.message.message_id]);
   return true;
 }
