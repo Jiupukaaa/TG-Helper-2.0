@@ -73,6 +73,7 @@ export async function handleSavedGifInput(ctx: any, userId: number): Promise<boo
   const animation = ctx.message?.animation;
   if (!animation?.file_id) return false;
   if (await getSavedCommentSession(userId)) {
+    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
     await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
     return true;
   }
