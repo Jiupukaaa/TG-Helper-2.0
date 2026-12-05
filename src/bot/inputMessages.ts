@@ -1,4 +1,4 @@
-import { getSession, setSessionStep } from "@/bot/session";
+import { getSession, setSessionStep, type SessionDraft } from "@/bot/session";
 
 /**
  * Remember an incoming message while the current input step is still unresolved.
@@ -27,7 +27,7 @@ export async function trackPendingInputMessage(
     ...draft,
     inputChatId: chatId,
     pendingInputMessageIds: ids,
-  });
+  } as SessionDraft);
 }
 
 /**
@@ -73,5 +73,5 @@ export async function deletePendingInputMessages(
   const nextDraft = { ...draft };
   delete nextDraft.pendingInputMessageIds;
   delete nextDraft.inputChatId;
-  await setSessionStep(userId, session.step, nextDraft);
+  await setSessionStep(userId, session.step, nextDraft as SessionDraft);
 }
