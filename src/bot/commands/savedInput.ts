@@ -4,6 +4,7 @@ import {
   createSavedLink,
   createSavedPhoto,
   detectSavedLink,
+  beginSavedComment,
   getSavedCommentSession,
   listSavedItems,
 } from "@/services/savedService";
@@ -30,9 +31,17 @@ export async function handleSavedTextInput(ctx: any, userId: number): Promise<bo
   const url = detectSavedLink(text);
   if (!url) return false;
   const saved = await createSavedLink(userId, url);
-  const items = await listSavedItems(userId);
-  const number = items.findIndex((item) => item.id === saved.id) + 1;
-  await sendSavedReceipt(ctx, "Ссылка сохранена под номером #" + number + ".", saved.id);
+  await beginSavedComment(userId, saved.id, "ADD");
+  const card: InputRichMessage = { blocks: [
+    { type: "heading", size: 2, text: "🔖 Ссылка сохранена" },
+    { type: "paragraph", text: "Хотите добавить комментарий? Напишите его следующим сообщением. Например, зачем вы сохранили эту ссылку или что в ней важно." },
+    { type: "paragraph", text: url },
+    { type: "buttons", align: "center", buttons: [
+      { text: "⏭ Без комментария", callback_data: "saved:input:comment_skip:" + saved.id },
+      { text: "Открыть запись", callback_data: "saved:rich:view:" + saved.id },
+    ] },
+  ] };
+  await ctx.api.sendRichMessage(ctx.chat.id, card);
   return true;
 }
 
