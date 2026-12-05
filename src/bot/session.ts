@@ -12,7 +12,11 @@ export type ReminderDraft = {
 };
 export type NoteEditDraft = { noteId?: number };
 export type ShiftDraft = { dates?: string[]; calendarMonth?: string; time?: string; endTime?: string; workDays?: number; offDays?: number; firstDate?: string; editShiftId?: number; pendingStarts?: string[]; pendingEnds?: string[]; freeTime?: boolean; freeMode?: "single" | "range"; freeStartDate?: string; freeEndDate?: string; richChatId?: number; richMessageId?: number };
-export type SessionDraft = ReminderDraft & NoteEditDraft & ShiftDraft & { ids?: number[] };
+export type SessionDraft = ReminderDraft & NoteEditDraft & ShiftDraft & {
+  ids?: number[];
+  inputChatId?: number;
+  pendingInputMessageIds?: number[];
+};
 
 type UserRow = Omit<User, "createdAt" | "updatedAt"> & { createdAt: string; updatedAt: string };
 type SessionRow = Omit<Session, "updatedAt" | "draft"> & { updatedAt: string; draft: string | null };
