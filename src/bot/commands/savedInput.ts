@@ -5,6 +5,7 @@ import {
   createSavedPhoto,
   detectSavedLink,
   beginSavedComment,
+  setSavedCommentPrompt,
   getSavedCommentSession,
   listSavedItems,
 } from "@/services/savedService";
@@ -18,7 +19,8 @@ async function sendSavedReceipt(ctx: any, text: string, savedId: number): Promis
       { text: "К сохранёнкам", callback_data: "menu:saved" },
     ] },
   ] };
-  await ctx.api.sendRichMessage(ctx.chat.id, card);
+  const promptMessage = await ctx.api.sendRichMessage(ctx.chat.id, card);
+  await setSavedCommentPrompt(userId, ctx.chat.id, promptMessage.message_id);
 }
 
 export async function handleSavedTextInput(ctx: any, userId: number): Promise<boolean> {
