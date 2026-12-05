@@ -369,7 +369,7 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
     await trackPendingInputMessage(userId, ctx.chat.id, ctx.message.message_id);
     await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, card("📅 График работы", [...(draft.accepted ?? []), "⚠️ " + message, "Исправьте значение и отправьте его ещё раз."], [cancelRow()]));
   };
-  if (text.startsWith("/")) { await reject("Завершите текущий сценарий или отмените его кнопкой в Rich-карточке."); return true; }
+  if (text.startsWith("/")) return false;
   if (session.step === SessionStep.SHIFT_MANUAL_AWAITING_TIME && draft.flow === "edit" && draft.editShiftId) {
     if (!draft.pendingStarts?.length) {
       const match = /^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})$/.exec(text);
