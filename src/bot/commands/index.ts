@@ -18,6 +18,7 @@ import { todayRichComposer } from "./todayRich";
 import { savedRichComposer, handleSavedRichTextInput } from "./savedRich";
 import { handleSavedTextInput, handleSavedPhotoInput, handleSavedGifInput, handleSavedVoiceInput } from "./savedInput";
 import { mainMenuRichComposer } from "./mainMenuRich";
+import { deleteInputMessageSafely } from "@/bot/inputMessages";
 
 export function registerHandlers(bot: Bot): void {
   bot.use(authMiddleware);
@@ -30,7 +31,7 @@ export function registerHandlers(bot: Bot): void {
   bot.use(remindersRichComposer);
   bot.use(reminderCommandsComposer);
   bot.use(shiftsRichComposer);
-  bot.on("message:text", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); if (await handleSavedRichTextInput(ctx, user.id)) return; if (await handleSavedTextInput(ctx, user.id)) return; if (await handleReminderRichTextInput(ctx, user.id)) return; if (await handleShiftRichTextInput(ctx, user.id)) return; const text = ctx.message.text; try { const note = await createNote(user.id, text); const notes = await listNotes(user.id); const noteNumber = notes.findIndex((item) => item.id === note.id) + 1; await ctx.api.sendRichMessage(ctx.chat.id, { blocks: [{ type: "heading", size: 2, text: "📝 Заметка сохранена" }, { type: "paragraph", text: "Запись #" + noteNumber + " добавлена." }, { type: "buttons", align: "center", buttons: [{ text: "Открыть заметку", callback_data: "notes:rich:view:" + note.id + ":0" }, { text: "К заметкам", callback_data: "menu:notes" }] }] } as InputRichMessage); } catch { await ctx.reply("⚠️ Не удалось сохранить заметку. Попробуйте ещё раз."); } });
+  bot.on("message:text", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); if (await handleSavedRichTextInput(ctx, user.id)) return; if (await handleSavedTextInput(ctx, user.id)) return; if (await handleReminderRichTextInput(ctx, user.id)) return; if (await handleShiftRichTextInput(ctx, user.id)) return; const text = ctx.message.text; if (text.startsWith("/")) return; try { const note = await createNote(user.id, text); const notes = await listNotes(user.id); const noteNumber = notes.findIndex((item) => item.id === note.id) + 1; await ctx.api.sendRichMessage(ctx.chat.id, { blocks: [{ type: "heading", size: 2, text: "📝 Заметка сохранена" }, { type: "paragraph", text: "Запись #" + noteNumber + " добавлена." }, { type: "buttons", align: "center", buttons: [{ text: "Открыть заметку", callback_data: "notes:rich:view:" + note.id + ":0" }, { text: "К заметкам", callback_data: "menu:notes" }] }] } as InputRichMessage); } catch { await ctx.reply("⚠️ Не удалось сохранить заметку. Попробуйте ещё раз."); } });
   bot.on("message:photo", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); if (await handleSavedPhotoInput(ctx, user.id)) return; });
   bot.on("message:animation", async (ctx) => { const user = await getOrCreateUser(BigInt(ctx.from!.id)); if (await handleSavedGifInput(ctx, user.id)) return; });
   bot.on("message:voice", async (ctx) => {
@@ -51,6 +52,7 @@ export function registerHandlers(bot: Bot): void {
         { text: "📝 К заметкам", callback_data: "menu:notes" },
       ] },
     ] } as InputRichMessage);
+    await deleteInputMessageSafely(ctx.api, ctx.chat.id, ctx.message.message_id);
   });
   bot.on("message", async (ctx, next) => { if (ctx.message.text?.startsWith("/")) { const user = await getOrCreateUser(BigInt(ctx.from!.id)); await clearSession(user.id); await ctx.reply("Неизвестная команда. Используйте кнопки меню или /today, /notes, /reminders, /shifts, /calendar и /saved.", { reply_markup: { remove_keyboard: true } }); return; } await next(); });
   bot.catch((err) => { console.error("Bot error:", err.message); });
