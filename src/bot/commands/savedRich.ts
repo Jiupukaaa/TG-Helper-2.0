@@ -782,6 +782,7 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
     if (!result?.saved) {
       await ctx.reply("Не удалось сохранить комментарий: запись больше недоступна.");
     } else if (pendingComment.chatId !== null && pendingComment.messageId !== null) {
+      await deleteInputMessagesSafely(ctx.api, ctx.chat.id, [...pendingComment.pendingInputMessageIds, ctx.message.message_id]);
       const item = await getOwnedSavedItem(userId, pendingComment.savedItemId);
       if (item) {
         const allItems = await listSavedItems(userId);
@@ -791,7 +792,6 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
           savedDetailCard(item, allItems.findIndex((entry) => entry.id === item.id) + 1),
         );
       }
-      await deleteInputMessagesSafely(ctx.api, ctx.chat.id, [...pendingComment.pendingInputMessageIds, ctx.message.message_id]);
     } else {
       await ctx.reply("✅ Комментарий сохранён.");
       await deleteInputMessagesSafely(ctx.api, ctx.chat.id, [...pendingComment.pendingInputMessageIds, ctx.message.message_id]);
@@ -856,7 +856,7 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
     return true;
   }
 
-  await advanceCard(ctx.api, { ...session, status: "PROCESSING" }, "PROCESSING", "✅ Комментарий сохранён. Запись добавлена в понравившиеся.");
   await deleteInputMessagesSafely(ctx.api, ctx.chat.id, [...pending.pendingInputMessageIds, ctx.message.message_id]);
+  await advanceCard(ctx.api, { ...session, status: "PROCESSING" }, "PROCESSING", "✅ Комментарий сохранён. Запись добавлена в понравившиеся.");
   return true;
 }
