@@ -768,13 +768,13 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
     if (!comment || comment.startsWith("/")) return false;
     if (!comment.trim()) {
       await trackSavedCommentInputMessage(userId, ctx.message.message_id);
-      if (pendingComment.chatId !== null && pendingComment.messageId !== null) await ctx.api.editMessageText(pendingComment.chatId, pendingComment.messageId, { blocks: [{ type: "heading", size: 2, text: "⚠️ Пустой комментарий" }, { type: "paragraph", text: "Комментарий не может быть пустым. Отправьте текст ещё раз." }] });
+      if (pendingComment.chatId !== null && pendingComment.messageId !== null) await ctx.api.editMessageText(pendingComment.chatId, pendingComment.messageId, { blocks: [{ type: "heading", size: 2, text: "⚠️ Пустой комментарий" }, { type: "paragraph", text: "Комментарий не может быть пустым. Отправьте текст ещё раз." }, savedButtons([{ text: "❌ Отмена", data: "saved:rich:comment_cancel", style: "danger" }])] });
       else await ctx.reply("Комментарий не может быть пустым.");
       return true;
     }
     if (comment.length > 1000) {
       await trackSavedCommentInputMessage(userId, ctx.message.message_id);
-      if (pendingComment.chatId !== null && pendingComment.messageId !== null) await ctx.api.editMessageText(pendingComment.chatId, pendingComment.messageId, { blocks: [{ type: "heading", size: 2, text: "⚠️ Слишком длинный комментарий" }, { type: "paragraph", text: "Максимум — 1000 символов. Отправьте сокращённый текст." }] });
+      if (pendingComment.chatId !== null && pendingComment.messageId !== null) await ctx.api.editMessageText(pendingComment.chatId, pendingComment.messageId, { blocks: [{ type: "heading", size: 2, text: "⚠️ Слишком длинный комментарий" }, { type: "paragraph", text: "Максимум — 1000 символов. Отправьте сокращённый текст." }, savedButtons([{ text: "❌ Отмена", data: "saved:rich:comment_cancel", style: "danger" }])] });
       else await ctx.reply("Комментарий слишком длинный. Максимум — 1000 символов.");
       return true;
     }
