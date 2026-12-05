@@ -374,7 +374,7 @@ notesRichComposer.on("message:text", async (ctx, next) => {
   } catch (error) {
     if (error instanceof ValidationError) {
       await trackPendingInputMessage(user.id, ctx.chat.id, ctx.message.message_id);
-      await ctx.reply(`⚠️ ${error.message}\nПопробуйте ещё раз или отмените действие кнопкой.`);
+      await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, promptCard("⚠️ Ошибка ввода", `${error.message}\nОтправьте исправленный текст или отмените действие кнопкой.`));
     }
     else throw error;
   }
@@ -400,7 +400,8 @@ notesRichComposer.on("message:voice", async (ctx, next) => {
       return;
     }
     if (session.step === SessionStep.NOTE_EDIT_AWAITING_TEXT) {
-      await ctx.reply("Для изменения заметки отправьте текст. Голосовое сообщение не подходит.");
+      await trackPendingInputMessage(user.id, ctx.chat.id, ctx.message.message_id);
+      await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, promptCard("⚠️ Нужен текст", "Для изменения заметки отправьте текстовое сообщение. Голосовое сообщение не подходит."));
       return;
     }
     return next();
