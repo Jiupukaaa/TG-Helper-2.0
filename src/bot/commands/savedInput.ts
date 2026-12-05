@@ -1,4 +1,5 @@
 import type { InputRichMessage } from "grammy/types";
+import { deleteInputMessageSafely } from "@/bot/inputMessages";
 import {
   createSavedGif,
   createSavedLink,
@@ -21,6 +22,7 @@ async function sendSavedReceipt(ctx: any, userId: number, text: string, savedId:
   ] };
   const promptMessage = await ctx.api.sendRichMessage(ctx.chat.id, card);
   await setSavedCommentPrompt(userId, ctx.chat.id, promptMessage.message_id);
+  await deleteInputMessageSafely(ctx.api, ctx.chat.id, ctx.message.message_id);
 }
 
 export async function handleSavedTextInput(ctx: any, userId: number): Promise<boolean> {
@@ -45,6 +47,7 @@ export async function handleSavedTextInput(ctx: any, userId: number): Promise<bo
   ] };
   const promptMessage = await ctx.api.sendRichMessage(ctx.chat.id, card);
   await setSavedCommentPrompt(userId, ctx.chat.id, promptMessage.message_id);
+  await deleteInputMessageSafely(ctx.api, ctx.chat.id, ctx.message.message_id);
   return true;
 }
 
