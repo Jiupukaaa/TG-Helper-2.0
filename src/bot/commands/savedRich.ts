@@ -753,8 +753,21 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
     if (!comment.trim()) { await ctx.reply("Комментарий не может быть пустым."); return true; }
     if (comment.length > 1000) { await ctx.reply("Комментарий слишком длинный. Максимум — 1000 символов."); return true; }
     const result = await savePendingSavedComment(userId, comment.trim());
-    if (!result?.saved) await ctx.reply("Не удалось сохранить комментарий: запись больше недоступна.");
-    else await ctx.reply("✅ Комментарий сохранён.");
+    if (!result?.saved) {
+      await ctx.reply("Не удалось сохранить комментарий: запись больше недоступна.");
+    } else if (pendingComment.chatId !== null && pendingComment.messageId !== null) {
+      const item = await getOwnedSavedItem(userId, pendingComment.savedItemId);
+      if (item) {
+        const allItems = await listSavedItems(userId);
+        await ctx.api.editMessageText(
+          pendingComment.chatId,
+          pendingComment.messageId,
+          savedDetailCard(item, allItems.findIndex((entry) => entry.id === item.id) + 1),
+        );
+      }
+    } else {
+      await ctx.reply("✅ Комментарий сохранён.");
+    }
     return true;
   }
   const session = await getSavedSortSession(userId);
