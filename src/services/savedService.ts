@@ -3,13 +3,13 @@ import type { SavedItem } from "@/db/types";
 
 export type SavedItemType = "LINK" | "PHOTO" | "GIF";
 export type SavedCommentMode = "ADD" | "SORT";
-export type SavedCommentSession = { userId: number; savedItemId: number; mode: SavedCommentMode; chatId: number | null; messageId: number | null; createdAt: Date };
+export type SavedCommentSession = { userId: number; savedItemId: number; mode: SavedCommentMode; chatId: number | null; messageId: number | null; pendingInputMessageIds: number[]; createdAt: Date };
 type SavedItemRow = Omit<SavedItem, "createdAt" | "updatedAt" | "sortedAt"> & {
   createdAt: string;
   updatedAt: string;
   sortedAt: string | null;
 };
-type SavedCommentSessionRow = { userId: number; savedItemId: number; mode: SavedCommentMode; chatId: number | null; messageId: number | null; createdAt: string };
+type SavedCommentSessionRow = { userId: number; savedItemId: number; mode: SavedCommentMode; chatId: number | null; messageId: number | null; pendingInputMessageIds: string | null; createdAt: string };
 
 function mapSavedItem(row: SavedItemRow): SavedItem {
   return { ...row, createdAt: new Date(row.createdAt), updatedAt: new Date(row.updatedAt), sortedAt: row.sortedAt ? new Date(row.sortedAt) : null };
@@ -86,10 +86,26 @@ export async function setSavedCommentPrompt(ownerId: number, chatId: number, mes
 }
 export async function getSavedCommentSession(ownerId: number): Promise<SavedCommentSession | null> {
   const row = await first<SavedCommentSessionRow>(
-    "SELECT userId, savedItemId, mode, chatId, messageId, createdAt FROM saved_item_comment_sessions WHERE userId = ?",
+    "SELECT userId, savedItemId, mode, chatId, messageId, pendingInputMessageIds, createdAt FROM saved_item_comment_sessions WHERE userId = ?",
     ownerId,
   );
-  return row ? { ...row, createdAt: new Date(row.createdAt) } : null;
+  if (!row) return null;
+  let pendingInputMessageIds: number[] = [];
+  try {
+    const parsed = JSON.parse(row.pendingInputMessageIds ?? "[]") as unknown;
+    if (Array.isArray(parsed)) pendingInputMessageIds = parsed.filter((id): id is number => Number.isInteger(id));
+  } catch { pendingInputMessageIds = []; }
+  return { ...row, pendingInputMessageIds, createdAt: new Date(row.createdAt) };
+}
+export async function trackSavedCommentInputMessage(ownerId: number, messageId: number): Promise<void> {
+  const session = await getSavedCommentSession(ownerId);
+  if (!session) return;
+  const ids = [...session.pendingInputMessageIds];
+  if (!ids.includes(messageId)) ids.push(messageId);
+  await run(
+    "UPDATE saved_item_comment_sessions SET pendingInputMessageIds = ? WHERE userId = ?",
+    JSON.stringify(ids), ownerId,
+  );
 }
 export async function cancelSavedComment(ownerId: number): Promise<void> {
   await run("DELETE FROM saved_item_comment_sessions WHERE userId = ?", ownerId);
