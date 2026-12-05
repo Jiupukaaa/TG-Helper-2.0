@@ -68,9 +68,9 @@ export async function handleSavedTextInput(ctx: any, userId: number): Promise<bo
 export async function handleSavedPhotoInput(ctx: any, userId: number): Promise<boolean> {
   const photo = ctx.message?.photo;
   if (!photo?.length) return false;
-  if (await getSavedCommentSession(userId)) {
-    await trackSavedCommentInputMessage(userId, ctx.message.message_id);
-    await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
+  const pendingComment = await getSavedCommentSession(userId);
+  if (pendingComment) {
+    await rejectMediaDuringComment(ctx, userId, pendingComment);
     return true;
   }
   const saved = await createSavedPhoto(userId, photo[photo.length - 1]!.file_id);
@@ -96,8 +96,8 @@ export async function handleSavedGifInput(ctx: any, userId: number): Promise<boo
 }
 
 export async function handleSavedVoiceInput(ctx: any, userId: number): Promise<boolean> {
-  if (!await getSavedCommentSession(userId)) return false;
-  await trackSavedCommentInputMessage(userId, ctx.message.message_id);
-  await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
+  const pendingComment = await getSavedCommentSession(userId);
+  if (!pendingComment) return false;
+  await rejectMediaDuringComment(ctx, userId, pendingComment);
   return true;
 }
