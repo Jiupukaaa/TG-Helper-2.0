@@ -3,6 +3,7 @@ import type { InputRichBlock, InputRichMessage } from "grammy/types";
 import { SessionStep } from "@/db/types";
 import { getOrCreateUser, getSession, setSessionStep, clearSession } from "@/bot/session";
 import { createNote, createVoiceNote, deleteNote, getOwnedNote, listNotes, replaceVoiceNote, updateNote, ValidationError } from "@/services/notesService";
+import { trackPendingInputMessage, deletePendingInputMessages } from "@/bot/inputMessages";
 
 export const notesRichComposer = new Composer();
 
@@ -331,6 +332,9 @@ notesRichComposer.callbackQuery("notes:rich:cancel", async (ctx) => {
 async function finishInput(ctx: any, userId: number, message: string): Promise<void> {
   const session = await getSession(userId);
   const draft = (session?.draft as RichNoteDraft | null) ?? {};
+  if (ctx.message?.message_id && ctx.chat?.id) {
+    await deletePendingInputMessages(ctx.api, userId, ctx.chat.id, ctx.message.message_id);
+  }
   await clearSession(userId);
   if (draft.richChatId && draft.richMessageId) {
     await ctx.api.editMessageText(draft.richChatId, draft.richMessageId, {
@@ -365,7 +369,10 @@ notesRichComposer.on("message:text", async (ctx, next) => {
     }
     await finishInput(ctx, user.id, message);
   } catch (error) {
-    if (error instanceof ValidationError) await ctx.reply(`⚠️ ${error.message}\nПопробуйте ещё раз или отмените действие кнопкой.`);
+    if (error instanceof ValidationError) {
+      await trackPendingInputMessage(user.id, ctx.chat.id, ctx.message.message_id);
+      await ctx.reply(`⚠️ ${error.message}\nПопробуйте ещё раз или отмените действие кнопкой.`);
+    }
     else throw error;
   }
 });
@@ -395,7 +402,10 @@ notesRichComposer.on("message:voice", async (ctx, next) => {
     }
     return next();
   } catch (error) {
-    if (error instanceof ValidationError) await ctx.reply(`⚠️ ${error.message}\nПопробуйте ещё раз или отмените действие кнопкой.`);
+    if (error instanceof ValidationError) {
+      await trackPendingInputMessage(user.id, ctx.chat.id, ctx.message.message_id);
+      await ctx.reply(`⚠️ ${error.message}\nПопробуйте ещё раз или отмените действие кнопкой.`);
+    }
     else throw error;
   }
 });
