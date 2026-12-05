@@ -83,9 +83,9 @@ export async function handleSavedPhotoInput(ctx: any, userId: number): Promise<b
 export async function handleSavedGifInput(ctx: any, userId: number): Promise<boolean> {
   const animation = ctx.message?.animation;
   if (!animation?.file_id) return false;
-  if (await getSavedCommentSession(userId)) {
-    await trackSavedCommentInputMessage(userId, ctx.message.message_id);
-    await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
+  const pendingComment = await getSavedCommentSession(userId);
+  if (pendingComment) {
+    await rejectMediaDuringComment(ctx, userId, pendingComment);
     return true;
   }
   const saved = await createSavedGif(userId, animation.file_id);
