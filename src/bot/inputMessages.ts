@@ -77,18 +77,28 @@ export async function deletePendingInputMessages(
 }
 
 /** Best-effort deletion for an input that was persisted without a multi-step draft. */
+export async function deleteInputMessagesSafely(
+  api: { deleteMessage: (chatId: number, messageId: number) => Promise<unknown> },
+  chatId: number,
+  messageIds: number[],
+): Promise<void> {
+  for (const messageId of [...new Set(messageIds)]) {
+    try {
+      await api.deleteMessage(chatId, messageId);
+    } catch (error) {
+      console.warn("Could not delete processed user input message:", {
+        chatId,
+        messageId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+}
+
 export async function deleteInputMessageSafely(
   api: { deleteMessage: (chatId: number, messageId: number) => Promise<unknown> },
   chatId: number,
   messageId: number,
 ): Promise<void> {
-  try {
-    await api.deleteMessage(chatId, messageId);
-  } catch (error) {
-    console.warn("Could not delete processed user input message:", {
-      chatId,
-      messageId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
+  await deleteInputMessagesSafely(api, chatId, [messageId]);
 }
