@@ -325,7 +325,10 @@ notesRichComposer.callbackQuery("notes:rich:cancel", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const active = await activeRichDraft(ctx, user.id);
   await ctx.answerCallbackQuery();
-  if (active) await clearSession(user.id);
+  if (active) {
+    await deletePendingInputMessages(ctx.api, user.id, active.draft.richChatId!, undefined);
+    await clearSession(user.id);
+  }
   await sendList(ctx, user.id, 0, true);
 });
 
