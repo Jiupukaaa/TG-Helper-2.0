@@ -201,6 +201,7 @@ shiftsRichComposer.callbackQuery("shift:rich:cancel", async (ctx) => {
   const current = await active(ctx, user.id);
   if (!current) { await ctx.answerCallbackQuery({ text: "Этот сценарий уже неактуален.", show_alert: true }); return; }
   await ctx.answerCallbackQuery();
+  await deletePendingInputMessages(ctx.api, user.id, current.draft.richChatId!, undefined);
   await clearSession(user.id);
   await editCard(ctx, current.draft, card("Действие отменено", [], [[{ text: "⬅️ К графику", data: "menu:shifts" }]]));
 });
