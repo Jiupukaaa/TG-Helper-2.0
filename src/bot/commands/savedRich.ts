@@ -185,7 +185,7 @@ savedRichComposer.callbackQuery("saved:rich:comment_cancel", async (ctx) => {
   await ctx.answerCallbackQuery({ text: "Добавление комментария отменено." });
   await showSavedMenu(ctx, false);
 });
-savedRichComposer.callbackQuery(/^saved:input:comment_skip:(\\d+)$/, async (ctx) => {
+savedRichComposer.callbackQuery(/^saved:input:comment_skip:(\d+)$/, async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const id = Number(ctx.match[1]);
   const pending = await getSavedCommentSession(user.id);
