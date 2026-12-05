@@ -276,7 +276,7 @@ export async function handleReminderRichTextInput(ctx:any,userId:number):Promise
   const d=(session.draft as RichDraft|null)??{};
   if(d.richChatId!==undefined&&d.richChatId!==ctx.chat?.id)return true;
   if(!d.richChatId||!d.richMessageId)return false;
-  const text=(ctx.message?.text as string|undefined)?.trim();if(!text)return false;
+  const text=(ctx.message?.text as string|undefined)?.trim();if(!text||text.startsWith("/"))return false;
   const updatePrompt=async(card:InputRichMessage)=>ctx.api.editMessageText(d.richChatId!,d.richMessageId!,card);
   if(session.step===SessionStep.REMINDER_AWAITING_TEXT){
     try{
