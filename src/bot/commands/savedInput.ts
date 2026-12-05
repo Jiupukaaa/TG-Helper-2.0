@@ -26,6 +26,17 @@ async function sendSavedReceipt(ctx: any, userId: number, text: string, savedId:
   await deleteInputMessageSafely(ctx.api, ctx.chat.id, ctx.message.message_id);
 }
 
+async function rejectMediaDuringComment(ctx: any, userId: number, pending: any): Promise<void> {
+  await trackSavedCommentInputMessage(userId, ctx.message.message_id);
+  const card: InputRichMessage = { blocks: [
+    { type: "heading", size: 2, text: "⚠️ Ожидается текст" },
+    { type: "paragraph", text: "Для комментария отправьте текстовое сообщение. Это сообщение останется до следующего корректного ввода." },
+    { type: "buttons", align: "center", buttons: [{ text: "❌ Отмена", callback_data: "saved:rich:comment_cancel" }] },
+  ] };
+  if (pending.chatId !== null && pending.messageId !== null) await ctx.api.editMessageText(pending.chatId, pending.messageId, card);
+  else await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
+}
+
 export async function handleSavedTextInput(ctx: any, userId: number): Promise<boolean> {
   const text = ctx.message?.text as string | undefined;
   if (!text || text.startsWith("/")) return false;
