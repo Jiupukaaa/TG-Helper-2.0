@@ -10,7 +10,7 @@ import {
   listSavedItems,
 } from "@/services/savedService";
 
-async function sendSavedReceipt(ctx: any, text: string, savedId: number): Promise<void> {
+async function sendSavedReceipt(ctx: any, userId: number, text: string, savedId: number): Promise<void> {
   const card: InputRichMessage = { blocks: [
     { type: "heading", size: 2, text: "🔖 Сохранёнка добавлена" },
     { type: "paragraph", text },
@@ -43,7 +43,8 @@ export async function handleSavedTextInput(ctx: any, userId: number): Promise<bo
       { text: "Открыть запись", callback_data: "saved:rich:view:" + saved.id },
     ] },
   ] };
-  await ctx.api.sendRichMessage(ctx.chat.id, card);
+  const promptMessage = await ctx.api.sendRichMessage(ctx.chat.id, card);
+  await setSavedCommentPrompt(userId, ctx.chat.id, promptMessage.message_id);
   return true;
 }
 
@@ -57,7 +58,7 @@ export async function handleSavedPhotoInput(ctx: any, userId: number): Promise<b
   const saved = await createSavedPhoto(userId, photo[photo.length - 1]!.file_id);
   const items = await listSavedItems(userId);
   const number = items.findIndex((item) => item.id === saved.id) + 1;
-  await sendSavedReceipt(ctx, "Фото сохранено под номером #" + number + ".", saved.id);
+  await sendSavedReceipt(ctx, userId, "Фото сохранено под номером #" + number + ".", saved.id);
   return true;
 }
 
@@ -71,7 +72,7 @@ export async function handleSavedGifInput(ctx: any, userId: number): Promise<boo
   const saved = await createSavedGif(userId, animation.file_id);
   const items = await listSavedItems(userId);
   const number = items.findIndex((item) => item.id === saved.id) + 1;
-  await sendSavedReceipt(ctx, "GIF сохранён под номером #" + number + ".", saved.id);
+  await sendSavedReceipt(ctx, userId, "GIF сохранён под номером #" + number + ".", saved.id);
   return true;
 }
 
