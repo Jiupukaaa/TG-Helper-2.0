@@ -3,13 +3,13 @@ import type { SavedItem } from "@/db/types";
 
 export type SavedItemType = "LINK" | "PHOTO" | "GIF";
 export type SavedCommentMode = "ADD" | "SORT";
-export type SavedCommentSession = { userId: number; savedItemId: number; mode: SavedCommentMode; createdAt: Date };
+export type SavedCommentSession = { userId: number; savedItemId: number; mode: SavedCommentMode; chatId: number | null; messageId: number | null; createdAt: Date };
 type SavedItemRow = Omit<SavedItem, "createdAt" | "updatedAt" | "sortedAt"> & {
   createdAt: string;
   updatedAt: string;
   sortedAt: string | null;
 };
-type SavedCommentSessionRow = { userId: number; savedItemId: number; mode: SavedCommentMode; createdAt: string };
+type SavedCommentSessionRow = { userId: number; savedItemId: number; mode: SavedCommentMode; chatId: number | null; messageId: number | null; createdAt: string };
 
 function mapSavedItem(row: SavedItemRow): SavedItem {
   return { ...row, createdAt: new Date(row.createdAt), updatedAt: new Date(row.updatedAt), sortedAt: row.sortedAt ? new Date(row.sortedAt) : null };
@@ -81,9 +81,12 @@ export async function beginSavedComment(ownerId: number, itemId: number, mode: S
   );
   return true;
 }
+export async function setSavedCommentPrompt(ownerId: number, chatId: number, messageId: number): Promise<void> {
+  await run("UPDATE saved_item_comment_sessions SET chatId = ?, messageId = ? WHERE userId = ? AND mode = 'ADD'", chatId, messageId, ownerId);
+}
 export async function getSavedCommentSession(ownerId: number): Promise<SavedCommentSession | null> {
   const row = await first<SavedCommentSessionRow>(
-    "SELECT userId, savedItemId, mode, createdAt FROM saved_item_comment_sessions WHERE userId = ?",
+    "SELECT userId, savedItemId, mode, chatId, messageId, createdAt FROM saved_item_comment_sessions WHERE userId = ?",
     ownerId,
   );
   return row ? { ...row, createdAt: new Date(row.createdAt) } : null;
