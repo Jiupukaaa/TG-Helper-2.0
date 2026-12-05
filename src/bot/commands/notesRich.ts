@@ -353,7 +353,7 @@ async function finishInput(ctx: any, userId: number, message: string): Promise<v
 }
 
 notesRichComposer.on("message:text", async (ctx, next) => {
-  if (!richAvailable(ctx)) return next();
+  if (!richAvailable(ctx) || ctx.message.text.startsWith("/")) return next();
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const session = await getSession(user.id);
   if (!session || (session.step !== SessionStep.NOTE_AWAITING_TEXT && session.step !== SessionStep.NOTE_EDIT_AWAITING_TEXT)) return next();
