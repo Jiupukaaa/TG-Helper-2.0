@@ -31,7 +31,7 @@ export async function handleSavedTextInput(ctx: any, userId: number): Promise<bo
   if (!text || text.startsWith("/")) return false;
   const pendingComment = await getSavedCommentSession(userId);
   if (pendingComment) {
-    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+    await trackSavedCommentInputMessage(userId, ctx.message.message_id);
     await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
     return true;
   }
@@ -58,7 +58,7 @@ export async function handleSavedPhotoInput(ctx: any, userId: number): Promise<b
   const photo = ctx.message?.photo;
   if (!photo?.length) return false;
   if (await getSavedCommentSession(userId)) {
-    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+    await trackSavedCommentInputMessage(userId, ctx.message.message_id);
     await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
     return true;
   }
@@ -73,7 +73,7 @@ export async function handleSavedGifInput(ctx: any, userId: number): Promise<boo
   const animation = ctx.message?.animation;
   if (!animation?.file_id) return false;
   if (await getSavedCommentSession(userId)) {
-    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+    await trackSavedCommentInputMessage(userId, ctx.message.message_id);
     await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
     return true;
   }
@@ -86,7 +86,7 @@ export async function handleSavedGifInput(ctx: any, userId: number): Promise<boo
 
 export async function handleSavedVoiceInput(ctx: any, userId: number): Promise<boolean> {
   if (!await getSavedCommentSession(userId)) return false;
-  await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+  await trackSavedCommentInputMessage(userId, ctx.message.message_id);
   await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
   return true;
 }
