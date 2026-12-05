@@ -12,6 +12,7 @@ import {
   getSavedCommentSession,
   listSavedItems,
   savePendingSavedComment,
+  setSavedCommentPrompt,
   trackSavedCommentInputMessage,
 } from "@/services/savedService";
 import { deleteInputMessagesSafely } from "@/bot/inputMessages";
@@ -177,9 +178,14 @@ savedRichComposer.callbackQuery(/^saved:rich:comment:(\d+)$/, async (ctx) => {
     return;
   }
   await ctx.answerCallbackQuery();
-  await ctx.reply("💬 Напишите комментарий к сохранёнке. Для отмены нажмите кнопку ниже.", {
-    reply_markup: { inline_keyboard: [[{ text: "❌ Отмена", callback_data: "saved:rich:comment_cancel" }]] },
-  });
+  const message = ctx.callbackQuery.message;
+  if (!message) return;
+  await editSavedCard(ctx, { blocks: [
+    { type: "heading", size: 2, text: "💬 Комментарий к сохранёнке" },
+    { type: "paragraph", text: "Отправьте комментарий отдельным сообщением. Он будет привязан к этой записи." },
+    savedButtons([{ text: "❌ Отмена", data: "saved:rich:comment_cancel", style: "danger" }]),
+  ] });
+  await setSavedCommentPrompt(user.id, message.chat.id, message.message_id);
 });
 savedRichComposer.callbackQuery("saved:rich:comment_cancel", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
