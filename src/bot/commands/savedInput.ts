@@ -58,6 +58,7 @@ export async function handleSavedPhotoInput(ctx: any, userId: number): Promise<b
   const photo = ctx.message?.photo;
   if (!photo?.length) return false;
   if (await getSavedCommentSession(userId)) {
+    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
     await ctx.reply("Сейчас ожидаю текстовый комментарий. Отправьте его сообщением или отмените действие в карточке сохранёнки.");
     return true;
   }
