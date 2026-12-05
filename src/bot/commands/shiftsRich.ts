@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import { SessionStep } from "@/db/types";
 import { clearSession, getOrCreateUser, getSession, setSessionStep } from "@/bot/session";
 import { DEFAULT_TIMEZONE } from "@/lib/time";
+import { trackPendingInputMessage, deletePendingInputMessages } from "@/bot/inputMessages";
 import {
   createShifts, deleteAllShiftGroups, deleteShift, deleteShiftGroup,
   getOwnedShift, listUpcomingShifts, listUpcomingShiftsInGroup, updateShift,
@@ -25,6 +26,7 @@ type Draft = {
   pendingEnds?: string[];
   richChatId?: number;
   richMessageId?: number;
+  accepted?: string[];
 };
 const draftOf = (session: any): Draft => (session?.draft as Draft | null) ?? {};
 type Button = { text: string; data: string; style?: "success" | "danger" };
@@ -360,12 +362,12 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const prompt = async (step: string, nextDraft: Draft, message: string) => {
     await setSessionStep(userId, step as any, nextDraft);
-    await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, card("📅 График работы", [message], [cancelRow()]));
+    await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, card("📅 График работы", [...(nextDraft.accepted ?? []), message], [cancelRow()]));
     await deletePendingInputMessages(ctx.api, userId, ctx.chat.id, ctx.message.message_id);
   };
   const reject = async (message: string) => {
     await trackPendingInputMessage(userId, ctx.chat.id, ctx.message.message_id);
-    await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, card("📅 График работы", ["⚠️ " + message, "Исправьте значение и отправьте его ещё раз."], [cancelRow()]));
+    await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, card("📅 График работы", [...(draft.accepted ?? []), "⚠️ " + message, "Исправьте значение и отправьте его ещё раз."], [cancelRow()]));
   };
   if (session.step === SessionStep.SHIFT_MANUAL_AWAITING_TIME && draft.flow === "edit" && draft.editShiftId) {
     if (!draft.pendingStarts?.length) {
@@ -373,14 +375,14 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
       const date = parseDate(text.split(" ")[0] ?? "", user.timezone), time = parseTime(text.split(" ")[1] ?? "");
       if (!match || !date || !time) { await reject("Неверный формат. Используйте DD.MM.YYYY HH:mm."); return true; }
       const start = shiftStart(date, time);
-      await prompt(SessionStep.SHIFT_MANUAL_AWAITING_TIME, { ...draft, pendingStarts: [start.toISOString()] }, "Введите новое время окончания смены (HH:mm). Для смены через полночь укажите время следующего дня.");
+      await prompt(SessionStep.SHIFT_MANUAL_AWAITING_TIME, { ...draft, pendingStarts: [start.toISOString()], accepted: [...(draft.accepted ?? []), "Дата и время начала — Приняты: " + text] }, "Введите новое время окончания смены (HH:mm). Для смены через полночь укажите время следующего дня.");
       return true;
     }
     const endTime = parseTime(text), startAt = new Date(draft.pendingStarts[0]!);
     if (!endTime) { await reject("Неверное время. Используйте HH:mm."); return true; }
     const startLocal = DateTime.fromJSDate(startAt, { zone: "utc" }).setZone(user.timezone);
     const endAt = shiftEnd(startLocal.startOf("day"), endTime, startAt);
-    await prompt(SessionStep.SHIFT_EDIT_AWAITING_NAME, { ...draft, pendingEnds: [endAt.toISOString()] }, "Введите новое название смены (до 100 символов). Отправьте - без названия.");
+    await prompt(SessionStep.SHIFT_EDIT_AWAITING_NAME, { ...draft, pendingEnds: [endAt.toISOString()], accepted: [...(draft.accepted ?? []), "Время окончания — Установлено: " + endTime] }, "Введите новое название смены (до 100 символов). Отправьте - без названия.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_MANUAL_AWAITING_TIME && draft.flow === "manual") {
@@ -388,14 +390,14 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
       const time = parseTime(text);
       if (!time) { await reject("Неверное время начала. Используйте HH:mm, например 14:00."); return true; }
       const starts = (draft.dates ?? []).map((iso) => shiftStart(DateTime.fromISO(iso, { zone: user.timezone }), time));
-      await prompt(SessionStep.SHIFT_MANUAL_AWAITING_TIME, { ...draft, time: text, pendingStarts: starts.map((date) => date.toISOString()) }, "Введите время окончания смены (HH:mm). Для смены через полночь укажите время следующего дня.");
+      await prompt(SessionStep.SHIFT_MANUAL_AWAITING_TIME, { ...draft, time: text, pendingStarts: starts.map((date) => date.toISOString()), accepted: [...(draft.accepted ?? []), "Время начала — Установлено: " + text] }, "Введите время окончания смены (HH:mm). Для смены через полночь укажите время следующего дня.");
       return true;
     }
     const time = parseTime(text);
     if (!time) { await reject("Неверное время окончания. Используйте HH:mm."); return true; }
     const starts = (draft.pendingStarts ?? []).map((value) => new Date(value));
     const ends = starts.map((start) => shiftEnd(DateTime.fromJSDate(start, { zone: "utc" }).setZone(user.timezone).startOf("day"), time, start));
-    await prompt(SessionStep.SHIFT_MANUAL_AWAITING_NAME, { ...draft, pendingEnds: ends.map((date) => date.toISOString()) }, "Введите название смены (до 100 символов). Отправьте - без названия.");
+    await prompt(SessionStep.SHIFT_MANUAL_AWAITING_NAME, { ...draft, pendingEnds: ends.map((date) => date.toISOString()), accepted: [...(draft.accepted ?? []), "Время окончания — Установлено: " + text] }, "Введите название смены (до 100 символов). Отправьте - без названия.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_MANUAL_AWAITING_NAME || session.step === SessionStep.SHIFT_EDIT_AWAITING_NAME) {
@@ -406,6 +408,7 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
     try {
       if (draft.flow === "edit" && draft.editShiftId && starts[0] && ends[0]) {
         const updated = await updateShift(userId, draft.editShiftId, starts[0], ends[0], user.timezone, name);
+        await deletePendingInputMessages(ctx.api, userId, ctx.chat.id, ctx.message.message_id);
         await clearSession(userId);
         await ctx.api.editMessageText(draft.richChatId, draft.richMessageId, card(updated ? "✅ Смена изменена" : "Смена недоступна", updated ? [name ?? "Название удалено."] : ["Смена уже началась или не найдена."], [[{ text: "📋 Мои смены", data: "shift:rich:list:0" }, { text: "⬅️ К графику", data: "menu:shifts" }]]));
       } else {
@@ -421,29 +424,29 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_WORK_DAYS) {
     const n = Number(text);
     if (!Number.isInteger(n) || n < 1 || n > 31) { await reject("Введите целое число рабочих дней от 1 до 31."); return true; }
-    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_OFF_DAYS, { ...draft, workDays: n }, "Сколько выходных дней подряд? Введите число от 1 до 31.");
+    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_OFF_DAYS, { ...draft, workDays: n, accepted: [...(draft.accepted ?? []), "Рабочих дней — Принято: " + n] }, "Сколько выходных дней подряд? Введите число от 1 до 31.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_OFF_DAYS) {
     const n = Number(text);
     if (!Number.isInteger(n) || n < 1 || n > 31) { await reject("Введите целое число выходных дней от 1 до 31."); return true; }
-    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_START_DATE, { ...draft, offDays: n }, "Введите первую рабочую дату в формате DD.MM.YYYY.");
+    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_START_DATE, { ...draft, offDays: n, accepted: [...(draft.accepted ?? []), "Выходных дней — Принято: " + n] }, "Введите первую рабочую дату в формате DD.MM.YYYY.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_START_DATE) {
     const date = parseDate(text, user.timezone);
     if (!date) { await reject("Неверная дата. Используйте DD.MM.YYYY."); return true; }
-    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_TIME, { ...draft, firstDate: date.toISODate()! }, "Введите время начала смены (HH:mm).");
+    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_TIME, { ...draft, firstDate: date.toISODate()!, accepted: [...(draft.accepted ?? []), "Первая рабочая дата — Принята: " + text] }, "Введите время начала смены (HH:mm).");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_TIME) {
     if (!draft.time) {
       if (!parseTime(text)) { await reject("Неверное время начала. Используйте HH:mm."); return true; }
-      await prompt(SessionStep.SHIFT_CYCLE_AWAITING_TIME, { ...draft, time: text }, "Введите время окончания смены (HH:mm).");
+      await prompt(SessionStep.SHIFT_CYCLE_AWAITING_TIME, { ...draft, time: text, accepted: [...(draft.accepted ?? []), "Время начала — Установлено: " + text] }, "Введите время окончания смены (HH:mm).");
       return true;
     }
     if (!parseTime(text)) { await reject("Неверное время окончания. Используйте HH:mm."); return true; }
-    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_END_DATE, { ...draft, endTime: text }, "До какой даты создать график? Введите DD.MM.YYYY.");
+    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_END_DATE, { ...draft, endTime: text, accepted: [...(draft.accepted ?? []), "Время окончания — Установлено: " + text] }, "До какой даты создать график? Введите DD.MM.YYYY.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_END_DATE) {
@@ -460,7 +463,7 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
       if (starts.length > 366) break;
     }
     if (!starts.length) { await reject("В выбранном периоде нет рабочих смен."); return true; }
-    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_NAME, { ...draft, pendingStarts: starts.map((date) => date.toISOString()), pendingEnds: ends.map((date) => date.toISOString()) }, "Введите название смены для всего графика (до 100 символов). Отправьте - без названия.");
+    await prompt(SessionStep.SHIFT_CYCLE_AWAITING_NAME, { ...draft, pendingStarts: starts.map((date) => date.toISOString()), pendingEnds: ends.map((date) => date.toISOString()), accepted: [...(draft.accepted ?? []), "Дата окончания графика — Принята: " + text] }, "Введите название смены для всего графика (до 100 символов). Отправьте - без названия.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_NAME) {
