@@ -813,12 +813,12 @@ export async function handleSavedRichTextInput(ctx: any, userId: number): Promis
     return true;
   }
   if (!text.trim()) {
-    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+    await trackSavedCommentInputMessage(userId, ctx.message.message_id);
     await refreshSessionCard(ctx.api, session, "⚠️ Комментарий не может быть пустым. Введите текст или отмените действие в карточке.");
     return true;
   }
   if (text.length > 1000) {
-    await trackSavedCommentInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+    await trackSavedCommentInputMessage(userId, ctx.message.message_id);
     await refreshSessionCard(ctx.api, session, "⚠️ Комментарий слишком длинный. Максимум — 1000 символов.");
     return true;
   }
