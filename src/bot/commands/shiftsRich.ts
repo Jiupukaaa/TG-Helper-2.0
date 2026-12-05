@@ -383,7 +383,7 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
     if (!endTime) { await reject("Неверное время. Используйте HH:mm."); return true; }
     const startLocal = DateTime.fromJSDate(startAt, { zone: "utc" }).setZone(user.timezone);
     const endAt = shiftEnd(startLocal.startOf("day"), endTime, startAt);
-    await prompt(SessionStep.SHIFT_EDIT_AWAITING_NAME, { ...draft, pendingEnds: [endAt.toISOString()], accepted: [...(draft.accepted ?? []), "Время окончания — Установлено: " + endTime] }, "Введите новое название смены (до 100 символов). Отправьте - без названия.");
+    await prompt(SessionStep.SHIFT_EDIT_AWAITING_NAME, { ...draft, pendingEnds: [endAt.toISOString()], accepted: [...(draft.accepted ?? []), "Время окончания — Установлено: " + text] }, "Введите новое название смены (до 100 символов). Отправьте - без названия.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_MANUAL_AWAITING_TIME && draft.flow === "manual") {
