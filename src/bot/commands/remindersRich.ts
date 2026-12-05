@@ -185,7 +185,7 @@ remindersRichComposer.callbackQuery(/^reminders:rich:repeat:(none|daily|weekly|m
     await setSessionStep(user.id,SessionStep.REMINDER_AWAITING_DATETIME,{...d,awaitingRepeatCount:true,repeatRule:ctx.match[1] as RepeatRule} as SessionDraft);
     const labels:Record<RepeatRule,string>={daily:"каждый день",weekly:"каждую неделю",monthly:"каждый месяц"};
     await editCard(ctx,promptCard("🔁 Повторение",`Повторять ${labels[ctx.match[1] as RepeatRule]}.\nВведите количество срабатываний — от 2 до 52.`));
-  }catch(e){if(e instanceof ValidationError){await trackPendingInputMessage(userId,ctx.chat.id,ctx.message.message_id);await ctx.reply("⚠️ "+e.message);}else throw e;}
+  }catch(e){if(e instanceof ValidationError)await ctx.reply("⚠️ "+e.message);else throw e;}
 });
 remindersRichComposer.callbackQuery(/^reminders:rich:edit:(\d+)$/,async ctx=>{
   const user=await getOrCreateUser(BigInt(ctx.from.id));const id=Number(ctx.match[1]);
