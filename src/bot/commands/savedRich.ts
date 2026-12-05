@@ -185,6 +185,22 @@ savedRichComposer.callbackQuery("saved:rich:comment_cancel", async (ctx) => {
   await ctx.answerCallbackQuery({ text: "Добавление комментария отменено." });
   await showSavedMenu(ctx, false);
 });
+savedRichComposer.callbackQuery(/^saved:input:comment_skip:(\\d+)$/, async (ctx) => {
+  const user = await getOrCreateUser(BigInt(ctx.from.id));
+  const id = Number(ctx.match[1]);
+  const pending = await getSavedCommentSession(user.id);
+  if (!pending || pending.mode !== "ADD" || pending.savedItemId !== id) {
+    await ctx.answerCallbackQuery({ text: "Этот запрос уже завершён.", show_alert: true });
+    return;
+  }
+  await cancelSavedComment(user.id);
+  await ctx.answerCallbackQuery({ text: "Сохранено без комментария." });
+  await editSavedCard(ctx, { blocks: [
+    { type: "heading", size: 2, text: "🔖 Ссылка сохранена" },
+    { type: "paragraph", text: "Комментарий пропущен. Его можно добавить или изменить позже в карточке сохранёнки." },
+    savedButtons([{ text: "Открыть запись", data: "saved:rich:view:" + id }, { text: "К сохранёнкам", data: "menu:saved" }]),
+  ] });
+});
 savedRichComposer.callbackQuery("saved:rich:bulk", async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
   const items = await listSavedItems(user.id);
