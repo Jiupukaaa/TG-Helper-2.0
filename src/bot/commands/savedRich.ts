@@ -193,7 +193,8 @@ savedRichComposer.callbackQuery("saved:rich:comment_cancel", async (ctx) => {
   if (pending?.pendingInputMessageIds.length && ctx.callbackQuery.message) await deleteInputMessagesSafely(ctx.api, ctx.callbackQuery.message.chat.id, pending.pendingInputMessageIds);
   await cancelSavedComment(user.id);
   await ctx.answerCallbackQuery({ text: "Добавление комментария отменено." });
-  await showSavedMenu(ctx, false);
+  const items = await listSavedItems(user.id);
+  await editSavedCard(ctx, savedMenuCard(items.length, await countUnsortedSavedItems(user.id)));
 });
 savedRichComposer.callbackQuery(/^saved:input:comment_skip:(\d+)$/, async (ctx) => {
   const user = await getOrCreateUser(BigInt(ctx.from.id));
