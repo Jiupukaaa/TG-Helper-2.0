@@ -283,9 +283,9 @@ export async function handleReminderRichTextInput(ctx:any,userId:number):Promise
       if(!text)throw new ValidationError("Текст не может быть пустым.");
       if(text.length>1000)throw new ValidationError("Максимум 1000 символов.");
       await setSessionStep(userId,SessionStep.REMINDER_AWAITING_DATETIME,{...d,text} as SessionDraft);
-      await updatePrompt(promptCard("📅 Дата и время","Введите дату и время: DD.MM.YYYY HH:mm."));
+      await updatePrompt(promptCard("📅 Дата и время","Текст — Принят: " + text + "\nВведите дату и время: DD.MM.YYYY HH:mm."));
       await deletePendingInputMessages(ctx.api,userId,ctx.chat.id,ctx.message.message_id);
-    }catch(e){if(e instanceof ValidationError)await ctx.reply("⚠️ "+e.message);else throw e;}
+    }catch(e){if(e instanceof ValidationError){await trackPendingInputMessage(userId,ctx.chat.id,ctx.message.message_id);await updatePrompt(promptCard("⚠️ Ошибка ввода",e.message+"\nПопробуйте ещё раз."));}else throw e;}
     return true;
   }
   if(session.step!==SessionStep.REMINDER_AWAITING_DATETIME)return false;
@@ -325,14 +325,14 @@ export async function handleReminderRichTextInput(ctx:any,userId:number):Promise
     await setSessionStep(userId,SessionStep.REMINDER_AWAITING_DATETIME,{...d,dueAt:dueAt.toISOString()} as SessionDraft);
     await updatePrompt({blocks:[
       {type:"heading",size:2,text:"🔁 Повторение"},
-      {type:"paragraph",text:"Нужно повторять это напоминание?"},
+      {type:"paragraph",text:"Текст — Принят: "+(d.text??"Голосовое напоминание")+"\nДата и время — Приняты: "+text+"\nНужно повторять это напоминание?"},
       buttons([{text:"Не повторять",data:"reminders:rich:repeat:none"}]),
       buttons([{text:"Ежедневно",data:"reminders:rich:repeat:daily"},{text:"Еженедельно",data:"reminders:rich:repeat:weekly"}]),
       buttons([{text:"Ежемесячно",data:"reminders:rich:repeat:monthly"}]),
       buttons([{text:"❌ Отмена",data:"reminders:rich:cancel",style:"danger"}])
     ]});
     await deletePendingInputMessages(ctx.api,userId,ctx.chat.id,ctx.message.message_id);
-  }catch(e){if(e instanceof ValidationError)await ctx.reply("⚠️ "+e.message);else throw e;}
+  }catch(e){if(e instanceof ValidationError){await trackPendingInputMessage(userId,ctx.chat.id,ctx.message.message_id);await updatePrompt(promptCard("⚠️ Ошибка ввода",e.message+"\nИсправьте значение и отправьте его ещё раз."));}else throw e;}
   return true;
 }
 export async function handleReminderRichVoiceInput(ctx:any,userId:number):Promise<boolean>{
@@ -342,7 +342,7 @@ export async function handleReminderRichVoiceInput(ctx:any,userId:number):Promis
   if(!d.richChatId||!d.richMessageId)return false;
   const fileId=ctx.message?.voice?.file_id as string|undefined;if(!fileId)return false;
   await setSessionStep(userId,SessionStep.REMINDER_AWAITING_DATETIME,{...d,text:VOICE_NOTE_TEXT,voiceFileId:fileId} as SessionDraft);
-  await ctx.api.editMessageText(d.richChatId,d.richMessageId,promptCard("📅 Дата и время","🎙️ Голосовое напоминание сохранено. Введите дату и время: DD.MM.YYYY HH:mm."));
+  await ctx.api.editMessageText(d.richChatId,d.richMessageId,promptCard("📅 Дата и время","Текст — Принят: голосовое сообщение\n🎙️ Голосовое напоминание сохранено. Введите дату и время: DD.MM.YYYY HH:mm."));
   await deletePendingInputMessages(ctx.api,userId,ctx.chat.id,ctx.message.message_id);
   return true;
 }
