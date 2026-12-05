@@ -356,23 +356,28 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
   if (ctx.chat?.id !== draft.richChatId) return true;
   const text = ctx.message?.text?.trim();
   if (!text) return false;
-  if (text.startsWith("/")) { await ctx.reply("Завершите текущий сценарий или отмените его кнопкой в Rich-карточке."); return true; }
+  if (text.startsWith("/")) { await reject("Завершите текущий сценарий или отмените его кнопкой в Rich-карточке."); return true; }
   const user = await getOrCreateUser(BigInt(ctx.from!.id));
   const prompt = async (step: string, nextDraft: Draft, message: string) => {
     await setSessionStep(userId, step as any, nextDraft);
     await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, card("📅 График работы", [message], [cancelRow()]));
+    await deletePendingInputMessages(ctx.api, userId, ctx.chat.id, ctx.message.message_id);
+  };
+  const reject = async (message: string) => {
+    await trackPendingInputMessage(userId, ctx.chat.id, ctx.message.message_id);
+    await ctx.api.editMessageText(draft.richChatId!, draft.richMessageId!, card("📅 График работы", ["⚠️ " + message, "Исправьте значение и отправьте его ещё раз."], [cancelRow()]));
   };
   if (session.step === SessionStep.SHIFT_MANUAL_AWAITING_TIME && draft.flow === "edit" && draft.editShiftId) {
     if (!draft.pendingStarts?.length) {
       const match = /^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})$/.exec(text);
       const date = parseDate(text.split(" ")[0] ?? "", user.timezone), time = parseTime(text.split(" ")[1] ?? "");
-      if (!match || !date || !time) { await ctx.reply("Неверный формат. Используйте DD.MM.YYYY HH:mm."); return true; }
+      if (!match || !date || !time) { await reject("Неверный формат. Используйте DD.MM.YYYY HH:mm."); return true; }
       const start = shiftStart(date, time);
       await prompt(SessionStep.SHIFT_MANUAL_AWAITING_TIME, { ...draft, pendingStarts: [start.toISOString()] }, "Введите новое время окончания смены (HH:mm). Для смены через полночь укажите время следующего дня.");
       return true;
     }
     const endTime = parseTime(text), startAt = new Date(draft.pendingStarts[0]!);
-    if (!endTime) { await ctx.reply("Неверное время. Используйте HH:mm."); return true; }
+    if (!endTime) { await reject("Неверное время. Используйте HH:mm."); return true; }
     const startLocal = DateTime.fromJSDate(startAt, { zone: "utc" }).setZone(user.timezone);
     const endAt = shiftEnd(startLocal.startOf("day"), endTime, startAt);
     await prompt(SessionStep.SHIFT_EDIT_AWAITING_NAME, { ...draft, pendingEnds: [endAt.toISOString()] }, "Введите новое название смены (до 100 символов). Отправьте - без названия.");
@@ -381,13 +386,13 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
   if (session.step === SessionStep.SHIFT_MANUAL_AWAITING_TIME && draft.flow === "manual") {
     if (!draft.time) {
       const time = parseTime(text);
-      if (!time) { await ctx.reply("Неверное время начала. Используйте HH:mm, например 14:00."); return true; }
+      if (!time) { await reject("Неверное время начала. Используйте HH:mm, например 14:00."); return true; }
       const starts = (draft.dates ?? []).map((iso) => shiftStart(DateTime.fromISO(iso, { zone: user.timezone }), time));
       await prompt(SessionStep.SHIFT_MANUAL_AWAITING_TIME, { ...draft, time: text, pendingStarts: starts.map((date) => date.toISOString()) }, "Введите время окончания смены (HH:mm). Для смены через полночь укажите время следующего дня.");
       return true;
     }
     const time = parseTime(text);
-    if (!time) { await ctx.reply("Неверное время окончания. Используйте HH:mm."); return true; }
+    if (!time) { await reject("Неверное время окончания. Используйте HH:mm."); return true; }
     const starts = (draft.pendingStarts ?? []).map((value) => new Date(value));
     const ends = starts.map((start) => shiftEnd(DateTime.fromJSDate(start, { zone: "utc" }).setZone(user.timezone).startOf("day"), time, start));
     await prompt(SessionStep.SHIFT_MANUAL_AWAITING_NAME, { ...draft, pendingEnds: ends.map((date) => date.toISOString()) }, "Введите название смены (до 100 символов). Отправьте - без названия.");
@@ -395,7 +400,7 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
   }
   if (session.step === SessionStep.SHIFT_MANUAL_AWAITING_NAME || session.step === SessionStep.SHIFT_EDIT_AWAITING_NAME) {
     const name = parseName(text);
-    if (name === undefined) { await ctx.reply("Название должно содержать от 1 до 100 символов. Отправьте - без названия."); return true; }
+    if (name === undefined) { await reject("Название должно содержать от 1 до 100 символов. Отправьте - без названия."); return true; }
     const starts = (draft.pendingStarts ?? []).map((value) => new Date(value));
     const ends = (draft.pendingEnds ?? []).map((value) => new Date(value));
     try {
@@ -406,6 +411,7 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
       } else {
         if (!starts.length || starts.length !== ends.length) throw new Error("Не удалось собрать параметры смен.");
         await createShifts(userId, starts, ends, user.timezone, name);
+        await deletePendingInputMessages(ctx.api, userId, ctx.chat.id, ctx.message.message_id);
         await clearSession(userId);
         await ctx.api.editMessageText(draft.richChatId, draft.richMessageId, card("✅ Смены созданы", ["Создано смен: " + starts.length + (name ? ". Название: " + name : "."), "Для будущих смен установлены напоминания за 6, 4, 2 часа и в момент начала."], [[{ text: "📋 Мои смены", data: "shift:rich:list:0" }, { text: "⬅️ К графику", data: "menu:shifts" }]]));
       }
@@ -414,29 +420,29 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_WORK_DAYS) {
     const n = Number(text);
-    if (!Number.isInteger(n) || n < 1 || n > 31) { await ctx.reply("Введите целое число рабочих дней от 1 до 31."); return true; }
+    if (!Number.isInteger(n) || n < 1 || n > 31) { await reject("Введите целое число рабочих дней от 1 до 31."); return true; }
     await prompt(SessionStep.SHIFT_CYCLE_AWAITING_OFF_DAYS, { ...draft, workDays: n }, "Сколько выходных дней подряд? Введите число от 1 до 31.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_OFF_DAYS) {
     const n = Number(text);
-    if (!Number.isInteger(n) || n < 1 || n > 31) { await ctx.reply("Введите целое число выходных дней от 1 до 31."); return true; }
+    if (!Number.isInteger(n) || n < 1 || n > 31) { await reject("Введите целое число выходных дней от 1 до 31."); return true; }
     await prompt(SessionStep.SHIFT_CYCLE_AWAITING_START_DATE, { ...draft, offDays: n }, "Введите первую рабочую дату в формате DD.MM.YYYY.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_START_DATE) {
     const date = parseDate(text, user.timezone);
-    if (!date) { await ctx.reply("Неверная дата. Используйте DD.MM.YYYY."); return true; }
+    if (!date) { await reject("Неверная дата. Используйте DD.MM.YYYY."); return true; }
     await prompt(SessionStep.SHIFT_CYCLE_AWAITING_TIME, { ...draft, firstDate: date.toISODate()! }, "Введите время начала смены (HH:mm).");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_TIME) {
     if (!draft.time) {
-      if (!parseTime(text)) { await ctx.reply("Неверное время начала. Используйте HH:mm."); return true; }
+      if (!parseTime(text)) { await reject("Неверное время начала. Используйте HH:mm."); return true; }
       await prompt(SessionStep.SHIFT_CYCLE_AWAITING_TIME, { ...draft, time: text }, "Введите время окончания смены (HH:mm).");
       return true;
     }
-    if (!parseTime(text)) { await ctx.reply("Неверное время окончания. Используйте HH:mm."); return true; }
+    if (!parseTime(text)) { await reject("Неверное время окончания. Используйте HH:mm."); return true; }
     await prompt(SessionStep.SHIFT_CYCLE_AWAITING_END_DATE, { ...draft, endTime: text }, "До какой даты создать график? Введите DD.MM.YYYY.");
     return true;
   }
@@ -444,8 +450,8 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
     const endDate = parseDate(text, user.timezone);
     const first = draft.firstDate ? DateTime.fromISO(draft.firstDate, { zone: user.timezone }).startOf("day") : null;
     const startTime = draft.time ? parseTime(draft.time) : null, endTime = draft.endTime ? parseTime(draft.endTime) : null;
-    if (!endDate || !first?.isValid || !startTime || !endTime || !draft.workDays || !draft.offDays) { await ctx.reply("Не удалось собрать параметры графика. Отмените сценарий и начните заново."); return true; }
-    if (endDate < first) { await ctx.reply("Дата окончания не может быть раньше первой рабочей даты."); return true; }
+    if (!endDate || !first?.isValid || !startTime || !endTime || !draft.workDays || !draft.offDays) { await reject("Не удалось собрать параметры графика. Отмените сценарий и начните заново."); return true; }
+    if (endDate < first) { await reject("Дата окончания не может быть раньше первой рабочей даты."); return true; }
     const starts: Date[] = [], ends: Date[] = [], cycle = draft.workDays + draft.offDays;
     for (let cursor = first; cursor <= endDate; cursor = cursor.plus({ days: 1 })) {
       if (Math.floor(cursor.diff(first, "days").days) % cycle < draft.workDays) {
@@ -453,18 +459,19 @@ export async function handleShiftRichTextInput(ctx: any, userId: number): Promis
       }
       if (starts.length > 366) break;
     }
-    if (!starts.length) { await ctx.reply("В выбранном периоде нет рабочих смен."); return true; }
+    if (!starts.length) { await reject("В выбранном периоде нет рабочих смен."); return true; }
     await prompt(SessionStep.SHIFT_CYCLE_AWAITING_NAME, { ...draft, pendingStarts: starts.map((date) => date.toISOString()), pendingEnds: ends.map((date) => date.toISOString()) }, "Введите название смены для всего графика (до 100 символов). Отправьте - без названия.");
     return true;
   }
   if (session.step === SessionStep.SHIFT_CYCLE_AWAITING_NAME) {
     const name = parseName(text);
-    if (name === undefined) { await ctx.reply("Название должно содержать от 1 до 100 символов. Отправьте - без названия."); return true; }
+    if (name === undefined) { await reject("Название должно содержать от 1 до 100 символов. Отправьте - без названия."); return true; }
     const starts = (draft.pendingStarts ?? []).map((value) => new Date(value)), ends = (draft.pendingEnds ?? []).map((value) => new Date(value));
-    if (!starts.length || starts.length !== ends.length) { await ctx.reply("Не удалось собрать параметры графика. Отмените сценарий и начните заново."); return true; }
+    if (!starts.length || starts.length !== ends.length) { await reject("Не удалось собрать параметры графика. Отмените сценарий и начните заново."); return true; }
     const groupId = crypto.randomUUID();
     try {
       await createShifts(userId, starts, ends, user.timezone, name, groupId);
+      await deletePendingInputMessages(ctx.api, userId, ctx.chat.id, ctx.message.message_id);
       await clearSession(userId);
       await ctx.api.editMessageText(draft.richChatId, draft.richMessageId, card("✅ Повторяющийся график создан", [
         "Цикл: " + draft.workDays + "/" + draft.offDays,
