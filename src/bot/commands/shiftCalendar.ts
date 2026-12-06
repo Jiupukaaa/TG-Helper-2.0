@@ -48,7 +48,7 @@ async function buildCalendar(userId: number, timezone: string, monthIso?: string
 
   const blocks: InputRichBlock[] = [
     { type: "heading", size: 2, text: "📅 Календарь смен" },
-    { type: "paragraph", text: "🟩 — смена   ⬜ — выходной   ★ — сегодня" },
+    { type: "paragraph", text: "● — смена   ◐ — несколько смен   ★ — сегодня" },
     richButtons([
       { text: "‹", data: `shift:calendar:rich:month:${month.minus({ months: 1 }).toFormat("yyyy-MM-01")}` },
       { text: month.toFormat("LLLL yyyy"), data: "shift:calendar:rich:noop" },
@@ -74,9 +74,10 @@ async function buildCalendar(userId: number, timezone: string, monthIso?: string
     const count = byDay.get(day) ?? 0;
     const date = month.set({ day });
     const isToday = date.hasSame(today, "day");
-    const marker = count ? "🟩" : "⬜";
+    const shiftMarker = count > 1 ? "◐" : count === 1 ? "●" : "";
+    const todayMarker = isToday ? "★" : "";
     week.push({
-      text: `${marker}${isToday ? " ★" : ""} ${day}`,
+      text: `${todayMarker}${shiftMarker}${day}`,
       align: "center",
       valign: "middle",
     });
@@ -112,9 +113,10 @@ async function buildCalendar(userId: number, timezone: string, monthIso?: string
     type: "details",
     summary: "ℹ️ Обозначения календаря",
     blocks: [
-      { type: "paragraph", text: "🟩 — день со сменой." },
-      { type: "paragraph", text: "⬜ — день без смены." },
+      { type: "paragraph", text: "● — в этот день одна смена." },
+      { type: "paragraph", text: "◐ — в этот день несколько смен." },
       { type: "paragraph", text: "★ — сегодняшний день." },
+      { type: "paragraph", text: "Если сегодня есть смена, ★ отображается рядом с её символом." },
     ],
   });
 
