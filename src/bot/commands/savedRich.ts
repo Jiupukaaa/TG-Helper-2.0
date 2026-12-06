@@ -533,7 +533,6 @@ savedRichComposer.callbackQuery("saved:sort:rich:start", async (ctx) => {
       const current = await getOwnedSavedItem(user.id, existing.currentItemId);
       if (pendingComment?.mode === "SORT" && pendingComment.savedItemId === existing.currentItemId && current && !current.sortedAt) {
         await refreshSessionCard(ctx.api, existing, "Ожидается комментарий к этой записи.");
-        await ctx.reply("❤️ Напишите комментарий к сохранёнке. Он обязателен для завершения лайка.");
         return;
       }
       if (pendingComment?.mode === "ADD") {
@@ -666,7 +665,6 @@ savedRichComposer.callbackQuery(/^saved:sort:rich:like:(\d+)$/, async (ctx) => {
   }
   await ctx.answerCallbackQuery({ text: "Запись понравилась." });
   await editCard(ctx.api, session.chatId, session.messageId, user.id, item, { awaitingComment: true });
-  await ctx.reply("❤️ Напишите комментарий к сохранёнке. Он обязателен для завершения лайка.");
 });
 
 savedRichComposer.callbackQuery(/^saved:sort:rich:dislike:(\d+)$/, async (ctx) => {
