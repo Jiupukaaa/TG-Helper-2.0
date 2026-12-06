@@ -59,13 +59,13 @@ export async function getOwnedSavedItem(ownerId: number, id: number): Promise<Sa
 }
 export async function getNextUnsortedSavedItem(ownerId: number): Promise<SavedItem | null> {
   const row = await first<SavedItemRow>(
-    "SELECT * FROM saved_items WHERE ownerId = ? AND sortedAt IS NULL ORDER BY id ASC LIMIT 1",
+    "SELECT * FROM saved_items WHERE ownerId = ? AND sortedAt IS NULL AND (comment IS NULL OR TRIM(comment) = '') ORDER BY id ASC LIMIT 1",
     ownerId,
   );
   return row ? mapSavedItem(row) : null;
 }
 export async function countUnsortedSavedItems(ownerId: number): Promise<number> {
-  const row = await first<{ count: number }>("SELECT COUNT(*) AS count FROM saved_items WHERE ownerId = ? AND sortedAt IS NULL", ownerId);
+  const row = await first<{ count: number }>("SELECT COUNT(*) AS count FROM saved_items WHERE ownerId = ? AND sortedAt IS NULL AND (comment IS NULL OR TRIM(comment) = '')", ownerId);
   return row?.count ?? 0;
 }
 export async function deleteSavedItem(ownerId: number, id: number): Promise<SavedItem | null> {
