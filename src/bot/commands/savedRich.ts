@@ -490,7 +490,11 @@ async function advanceCard(
 ): Promise<void> {
   const next = await getNextUnsortedSavedItem(session.userId);
   if (!next) {
-    await finishCard(api, session, "Все сохранёнки обработаны. Понравившиеся записи остались в списке.");
+    await finishCard(
+      api,
+      { ...session, status: "PROCESSING" },
+      "Все сохранёнки обработаны. Понравившиеся записи остались в списке.",
+    );
     return;
   }
   const advanced = await advanceSavedSortSession(
