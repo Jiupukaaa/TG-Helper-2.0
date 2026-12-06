@@ -85,16 +85,32 @@ async function buildCalendar(userId: number, timezone: string, monthIso?: string
     while (week.length < 7) week.push({ align: "center", valign: "middle" });
     calendarRows.push(week);
   }
-  blocks.push({ type: "table", cells: calendarRows });
+  // A bordered, compact table gives the calendar the denser Rich Message
+  // appearance used by Telegram's Rich Text demo.
+  blocks.push({
+    type: "table",
+    cells: calendarRows,
+    is_bordered: true,
+    is_compact: true,
+  });
 
   const upcoming = formatUpcomingShifts(shifts, timezone);
-  if (upcoming) {
-    blocks.push({ type: "paragraph", text: "Ближайшие смены в этом месяце:" });
-    // Telegram renders a native preformatted block with its built-in copy action.
-    blocks.push({ type: "pre", text: upcoming });
-  } else {
-    blocks.push({ type: "paragraph", text: "В этом месяце смен нет." });
-  }
+  blocks.push({
+    type: "details",
+    summary: shifts.length
+      ? `🗓 Смены в этом месяце (${shifts.length})`
+      : "🗓 Смены в этом месяце",
+    blocks: upcoming
+      ? [{ type: "pre", text: upcoming }]
+      : [{ type: "paragraph", text: "В этом месяце смен нет." }],
+  });
+  blocks.push({
+    type: "details",
+    summary: "ℹ️ Обозначения календаря",
+    blocks: [
+      { type: "paragraph", text: "🟢 — в этот день есть смена." },
+    ],
+  });
 
   blocks.push(richButtons([
     { text: "📋 Мои смены", data: "shift:list" },
