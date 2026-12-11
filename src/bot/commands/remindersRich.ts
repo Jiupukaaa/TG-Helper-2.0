@@ -145,10 +145,10 @@ function reminderCalendarCard(month:DateTime):InputRichMessage {
  blocks.push(buttons([{text:"⬅️ Назад",data:"reminders:rich:date:back"}]),buttons([{text:"❌ Отмена",data:"reminders:rich:cancel",style:"danger"}]));
  return {blocks};
 }
-function reminderTimeCard(dateISO:string):InputRichMessage {
+function reminderTimeCard(dateISO:string,warning?:string):InputRichMessage {
  const labels=["09:00","12:00","15:00","18:00","20:00"],rows:Array<Array<{text:string;data:string}>>=[];
  for(let i=0;i<labels.length;i+=2)rows.push(labels.slice(i,i+2).map(t=>({text:t,data:"reminders:rich:time:"+t.replace(":","")})));
- return {blocks:[{type:"heading",size:2,text:"⏰ Время напоминания"},{type:"paragraph",text:"Дата: "+DateTime.fromISO(dateISO).toFormat("dd.MM.yyyy")+"\nВыберите время или укажите своё."},...rows.map(buttons),buttons([{text:"⌨️ Другое время",data:"reminders:rich:time:other"}]),buttons([{text:"⬅️ Изменить дату",data:"reminders:rich:date:back"}]),buttons([{text:"❌ Отмена",data:"reminders:rich:cancel",style:"danger"}])]};
+ return {blocks:[{type:"heading",size:2,text:"⏰ Время напоминания"},{type:"paragraph",text:"Дата: "+DateTime.fromISO(dateISO).toFormat("dd.MM.yyyy")+"\n"+(warning?warning+"\n":"")+"Выберите время или укажите своё."},...rows.map(buttons),buttons([{text:"⌨️ Другое время",data:"reminders:rich:time:other"}]),buttons([{text:"⬅️ Изменить дату",data:"reminders:rich:date:back"}]),buttons([{text:"❌ Отмена",data:"reminders:rich:cancel",style:"danger"}])]};
 }
 async function showReminderTime(ctx:any,userId:number,draft:RichDraft,dateISO:string):Promise<void>{const next={...draft,selectedDate:dateISO,awaitingManualTime:false};await setSessionStep(userId,SessionStep.REMINDER_AWAITING_DATETIME,next as SessionDraft);await editCard(ctx,reminderTimeCard(dateISO));}
 async function acceptReminderTime(ctx:any,userId:number,draft:RichDraft,time:string):Promise<void>{
@@ -209,7 +209,7 @@ remindersRichComposer.callbackQuery("reminders:rich:date:back",async ctx=>{const
 remindersRichComposer.callbackQuery(/^reminders:rich:calendar:month:(\d{4}-\d{2}-\d{2})$/,async ctx=>{const u=await getOrCreateUser(BigInt(ctx.from.id)),a=await activeSession(ctx,u.id);if(!a){await ctx.answerCallbackQuery({text:"Календарь уже неактуален.",show_alert:true});return;}const m=DateTime.fromISO(ctx.match[1],{zone:u.timezone}).startOf("month");if(!m.isValid){await ctx.answerCallbackQuery({text:"Некорректный месяц.",show_alert:true});return;}await ctx.answerCallbackQuery();await editCard(ctx,reminderCalendarCard(m));});
 remindersRichComposer.callbackQuery(/^reminders:rich:date:pick:(\d{4}-\d{2}-\d{2})$/,async ctx=>{const u=await getOrCreateUser(BigInt(ctx.from.id)),a=await activeSession(ctx,u.id),d=DateTime.fromISO(ctx.match[1],{zone:u.timezone}).startOf("day");if(!a||!d.isValid||d<DateTime.now().setZone(u.timezone).startOf("day")){await ctx.answerCallbackQuery({text:"Нельзя выбрать прошедшую дату.",show_alert:true});return;}await ctx.answerCallbackQuery();await showReminderTime(ctx,u.id,a.draft,d.toFormat("yyyy-MM-dd"));});
 remindersRichComposer.callbackQuery("reminders:rich:time:other",async ctx=>{const u=await getOrCreateUser(BigInt(ctx.from.id)),a=await activeSession(ctx,u.id);if(!a?.draft.selectedDate){await ctx.answerCallbackQuery({text:"Сначала выберите дату.",show_alert:true});return;}await ctx.answerCallbackQuery();const d={...a.draft,awaitingManualTime:true};await setSessionStep(u.id,SessionStep.REMINDER_AWAITING_DATETIME,d as SessionDraft);await editCard(ctx,promptCard("⏰ Другое время","Введите время в формате HH:mm, например 09:30."));});
-remindersRichComposer.callbackQuery(/^reminders:rich:time:(\d{4})$/,async ctx=>{const u=await getOrCreateUser(BigInt(ctx.from.id)),a=await activeSession(ctx,u.id);if(!a?.draft.selectedDate){await ctx.answerCallbackQuery({text:"Сначала выберите дату.",show_alert:true});return;}await ctx.answerCallbackQuery();try{await acceptReminderTime(ctx,u.id,a.draft,ctx.match[1]);}catch(e){if(e instanceof ValidationError)await editCard(ctx,promptCard("⚠️ Время уже прошло",e.message+"\nВыберите другое время."));else throw e;}});
+remindersRichComposer.callbackQuery(/^reminders:rich:time:(\d{4})$/,async ctx=>{const u=await getOrCreateUser(BigInt(ctx.from.id)),a=await activeSession(ctx,u.id);if(!a?.draft.selectedDate){await ctx.answerCallbackQuery({text:"Сначала выберите дату.",show_alert:true});return;}await ctx.answerCallbackQuery();try{await acceptReminderTime(ctx,u.id,a.draft,ctx.match[1]);}catch(e){if(e instanceof ValidationError)await editCard(ctx,reminderTimeCard(a.draft.selectedDate!,e.message));else throw e;}});
 remindersRichComposer.callbackQuery(/^reminders:rich:repeat:(none|daily|weekly|monthly)$/,async ctx=>{
   const user=await getOrCreateUser(BigInt(ctx.from.id));
   const active=await activeSession(ctx,user.id);
@@ -373,6 +373,7 @@ export async function handleReminderRichTextInput(ctx:any,userId:number):Promise
     if(!d.awaitingManualTime)throw new ValidationError("Выберите время с помощью кнопок.");
     if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(text))throw new ValidationError("Неверный формат. Используйте HH:mm, например 09:30.");
     await acceptReminderTime(ctx,userId,d,text.replace(":",""));
+    await deletePendingInputMessages(ctx.api,userId,ctx.chat.id,ctx.message.message_id);
   }catch(e){if(e instanceof ValidationError){await trackPendingInputMessage(userId,ctx.chat.id,ctx.message.message_id);await updatePrompt(promptCard("⚠️ Ошибка ввода",e.message+"\nИсправьте значение и отправьте его ещё раз."));}else throw e;}
   return true;
 }
