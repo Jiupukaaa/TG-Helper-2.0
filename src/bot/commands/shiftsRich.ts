@@ -78,9 +78,10 @@ function parseName(text: string): string | null | undefined {
   return value;
 }
 function calendarCard(month: DateTime, selected: string[]): InputRichMessage {
+  const today = DateTime.now().setZone(month.zoneName ?? "UTC");
   const blocks: InputRichBlock[] = [
     { type: "heading", size: 2, text: "➕ Добавление смен" },
-    { type: "paragraph", text: "Выберите одну или несколько дат. Выбранные даты отмечаются ✅." },
+    { type: "paragraph", text: "Выберите одну или несколько дат. ✅ — выбранная дата, ★ — сегодняшний день." },
     buttons([
       { text: "‹", data: "shift:rich:manual:month:" + month.minus({ months: 1 }).toFormat("yyyy-MM-01") },
       { text: month.toFormat("LLLL yyyy"), data: "shift:rich:noop" },
@@ -97,8 +98,10 @@ function calendarCard(month: DateTime, selected: string[]): InputRichMessage {
   }
   for (let day = 1; day <= (month.daysInMonth ?? 0); day++) {
     const date = month.set({ day }), iso = date.toFormat("yyyy-MM-dd");
+    const isToday = date.hasSame(today, "day");
+    const marker = selected.includes(iso) ? "✅ " : isToday ? "★ " : "";
     week.push({
-      text: selected.includes(iso) ? "✅ " + day : String(day),
+      text: marker + day,
       data: "shift:rich:manual:date:" + iso,
     });
     if (date.weekday === 7) {
