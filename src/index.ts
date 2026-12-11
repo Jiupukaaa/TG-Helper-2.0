@@ -57,7 +57,7 @@ async function dispatchReminders(): Promise<{ cleanedShifts: number; claimed: nu
         });
       } else {
         const localTime = formatLocalDateTime(reminder.dueAt, reminder.owner.timezone);
-        await bot.api.sendMessage(chatId, `⏰ Напоминание (${localTime}):\\n${reminder.text}`);
+        await bot.api.sendMessage(chatId, `⏰ Напоминание (${localTime}):\n${reminder.text}`);
       }
       await markReminderSent(reminder.id);
       sent += 1;
