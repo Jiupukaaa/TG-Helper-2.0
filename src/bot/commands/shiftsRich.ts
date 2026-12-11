@@ -99,7 +99,7 @@ function calendarCard(month: DateTime, selected: string[]): InputRichMessage {
   for (let day = 1; day <= (month.daysInMonth ?? 0); day++) {
     const date = month.set({ day }), iso = date.toFormat("yyyy-MM-dd");
     const isToday = date.hasSame(today, "day");
-    const marker = selected.includes(iso) ? "✅ " : isToday ? "★ " : "";
+    const marker = (isToday ? "★ " : "") + (selected.includes(iso) ? "✅ " : "");
     week.push({
       text: marker + day,
       data: "shift:rich:manual:date:" + iso,
