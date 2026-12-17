@@ -130,11 +130,9 @@ async function sendTimeline(ctx: any, userId: number, chatId: number): Promise<v
   if (new TextEncoder().encode(html).length > 32768) {
     throw new Error("HTML-виджет превысил допустимый размер.");
   }
-  await ctx.api.callApi("sendWidget", {
-    chat_id: chatId,
-    html,
+  await ctx.api.sendWidget(chatId, html, {
     width: 360,
-  } as any);
+  });
 }
 
 shiftTimelineComposer.command("timeline", async (ctx) => {
