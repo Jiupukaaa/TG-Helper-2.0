@@ -18,6 +18,9 @@ function menuCard(timezone: string, welcome = false): InputRichMessage {
     ] },
     { type: "buttons", align: "center", buttons: [
       { text: "🗓 Календарь", callback_data: "shift:calendar" },
+      { text: "🕒 Почасовой график", callback_data: "shift:timeline:open" },
+    ] },
+    { type: "buttons", align: "center", buttons: [
       { text: "📝 Заметки", callback_data: "menu:notes" },
     ] },
     { type: "buttons", align: "center", buttons: [
