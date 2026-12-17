@@ -13,6 +13,7 @@ import { remindersRichComposer, handleReminderRichTextInput, handleReminderRichV
 
 import { shiftsRichComposer, handleShiftRichTextInput } from "./shiftsRich";
 import { shiftCalendarComposer } from "./shiftCalendar";
+import { shiftTimelineComposer } from "./shiftTimeline";
 import { freeTimeRichComposer } from "./freeTimeRich";
 import { todayRichComposer } from "./todayRich";
 import { savedRichComposer, handleSavedRichTextInput } from "./savedRich";
@@ -25,6 +26,7 @@ export function registerHandlers(bot: Bot): void {
   bot.use(mainMenuRichComposer);
   bot.use(todayRichComposer);
   bot.use(shiftCalendarComposer);
+  bot.use(shiftTimelineComposer);
   bot.use(freeTimeRichComposer);
   bot.use(savedRichComposer);
   bot.use(notesRichComposer);
