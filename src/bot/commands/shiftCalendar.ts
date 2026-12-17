@@ -3,6 +3,8 @@ import type { InputRichBlock, InputRichMessage } from "grammy/types";
 import { DateTime } from "luxon";
 import { getOrCreateUser } from "@/bot/session";
 import { listShiftsInRange } from "@/services/shiftsService";
+import { createShiftExport } from "@/services/shiftExportService";
+import { InlineKeyboard } from "grammy";
 
 export const shiftCalendarComposer = new Composer();
 const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
@@ -120,6 +122,7 @@ async function buildCalendar(userId: number, timezone: string, monthIso?: string
     ],
   });
 
+  blocks.push(richButtons([{ text: "📊 Почасовой график · 14 дней", data: "shift:calendar:export" }]));
   blocks.push(richButtons([
     { text: "📋 Мои смены", data: "shift:list" },
     { text: "🏠 Главная", data: "menu:main" },
@@ -174,6 +177,36 @@ shiftCalendarComposer.hears("🗓 Календарь", async (ctx) => {
   } catch (error) {
     console.error("Could not send Rich shift calendar:", error instanceof Error ? error.message : String(error));
     await ctx.reply("Не удалось открыть Rich-календарь. Попробуйте ещё раз.");
+  }
+});
+
+
+shiftCalendarComposer.callbackQuery("shift:calendar:export", async (ctx) => {
+  await ctx.answerCallbackQuery({ text: "Готовлю экспорт смен…" });
+  try {
+    const user = await getOrCreateUser(BigInt(ctx.from.id));
+    const today = DateTime.now().setZone(user.timezone).startOf("day");
+    const periodEnd = today.plus({ days: 14 });
+    const shifts = await listShiftsInRange(user.id, today.toUTC().toJSDate(), periodEnd.toUTC().toJSDate());
+    const exportId = await createShiftExport(user.id, {
+      timezone: user.timezone,
+      startDate: today.toFormat("yyyy-MM-dd"),
+      days: 14,
+      shifts: shifts.map((shift) => ({
+        id: shift.id,
+        name: shift.name,
+        startAt: shift.startAt.toISOString(),
+        endAt: shift.endAt?.toISOString() ?? null,
+      })),
+    });
+    const appUrl = "https://tg-helper-2-0.kennytroy30.workers.dev/timeline/?export=" + encodeURIComponent(exportId);
+    await ctx.reply(
+      "✅ Экспорт готов: " + shifts.length + " смен на ближайшие 14 дней. Он будет доступен 30 минут.",
+      { reply_markup: new InlineKeyboard().webApp("📊 Открыть почасовой график", appUrl) },
+    );
+  } catch (error) {
+    console.error("Could not create shift timeline export:", error instanceof Error ? error.message : String(error));
+    await ctx.reply("Не удалось подготовить экспорт смен. Попробуйте ещё раз.");
   }
 });
 
