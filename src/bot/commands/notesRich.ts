@@ -66,7 +66,7 @@ function listCard(notes: Awaited<ReturnType<typeof listNotes>>, page: number): I
             { type: "paragraph", text: urls.join("\n") },
             ...(preview !== urls.join(" ") ? [{ type: "paragraph" as const, text: preview }] : []),
           ]
-        : [{ type: "paragraph", text: note.text }];
+        : [{ type: "pre", text: note.text }];
 
     detailBlocks.push(buttons([
       { text: "✏️ Изменить", data: `notes:rich:edit:${note.id}` },
@@ -111,7 +111,7 @@ function detailCard(
       blocks.push({
         type: "details",
         summary: preview + "  Читать полностью",
-        blocks: [{ type: "paragraph", text }],
+        blocks: [{ type: "pre", text }],
       });
     } else {
       blocks.push({ type: "paragraph", text });
